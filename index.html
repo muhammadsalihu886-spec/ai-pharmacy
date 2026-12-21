@@ -3,174 +3,71 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PharmaMind AI</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f3f7f8;color:#183238}
-header{background:#075b52;color:white;padding:25px 18px;text-align:center}
-header h1{margin:0 0 8px}
-header p{margin:0;color:#d5eeea}
-main{max-width:850px;margin:25px auto;padding:0 15px}
-.card{background:white;padding:20px;margin-bottom:18px;border-radius:13px;box-shadow:0 3px 12px #0000000c}
-h2{color:#075b52;margin-top:0}
-input,textarea{width:100%;padding:13px;border:1px solid #ccd8d8;border-radius:8px;font-size:16px;margin:8px 0}
-button{background:#08796b;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:15px;cursor:pointer}
-button:hover{background:#05594f}
-.result{line-height:1.65}
-.result h3{color:#075b52}
-.field{padding:10px 0;border-bottom:1px solid #e8eeee}
-.field strong{display:block;color:#075b52;margin-bottom:4px}
-.notice{background:#fff4dc;padding:12px;border-radius:8px;font-size:14px;line-height:1.5}
-footer{text-align:center;padding:25px;color:#647777;font-size:13px}
+body{font-family:Arial;background:#f2f7f6;margin:0;color:#183b36}
+header{background:#075b52;color:white;text-align:center;padding:25px}
+main{max-width:750px;margin:25px auto;padding:15px}
+.card{background:white;padding:20px;border-radius:12px;margin-bottom:18px}
+input{width:95%;padding:13px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+button{padding:13px 20px;background:#08796b;color:white;border:0;border-radius:8px;margin-top:12px}
+.result{line-height:1.6;overflow-wrap:anywhere}
+.item{padding:12px;border-bottom:1px solid #ddd}
+small{color:#667}
+.notice{background:#fff1d5;padding:12px;border-radius:8px;font-size:13px}
 </style>
 </head>
 <body>
-
 <header>
 <h1>💊 PharmaMind AI</h1>
-<p>Your Pharmacy Learning and Drug Information Assistant</p>
+<p>Worldwide Medicine Information Search</p>
 </header>
-
 <main>
-
-<section class="card">
-<h2>Medicine Information</h2>
-<p>Search for a medicine to explore its pharmacological information.</p>
-<input id="medicineInput" placeholder="Enter medicine name e.g. Paracetamol">
-<button onclick="searchMedicine()">Search Medicine</button>
-<div id="medicineResult" class="result"></div>
-</section>
-
-<section class="card">
-<h2>Pharmacy AI Assistant</h2>
-<p>Ask a pharmacy or pharmacology question.</p>
-<textarea id="question" rows="3" placeholder="Ask your pharmacy question..."></textarea>
-<button onclick="askAssistant()">Ask Assistant</button>
-<div id="answer" class="result"></div>
-</section>
-
-<section class="card">
-<h2>Learning Modules</h2>
-<p>📚 Drug Information</p>
-<p>🧬 Pharmacology and Mechanisms of Action</p>
-<p>🩺 Clinical Pharmacy</p>
-<p>🎓 Pharmacy Study Assistant</p>
-</section>
-
-<div class="notice">
-<strong>Important medical notice:</strong> This website is an educational prototype, not a substitute for a pharmacist, doctor, official prescribing information, or clinical guidelines. Always verify drug information before clinical use. Dosages depend on the patient, indication, formulation and other clinical factors.
+<div class="card">
+<h2>Search Medicines</h2>
+<p>Enter a generic or brand medicine name.</p>
+<input id="drug" placeholder="e.g. Paracetamol, Amoxicillin">
+<br>
+<button onclick="searchDrug()">Search Medicine</button>
+<div id="result" class="result"></div>
 </div>
-
+<div class="card">
+<h2>Pharmacy AI Assistant</h2>
+<p>AI assistant connection will be added in a later stage.</p>
+</div>
+<div class="notice">
+This is an educational prototype. RxNorm is a US National Library of Medicine drug terminology database, not a complete worldwide list of medicines. Search results do not provide prescribing advice or patient-specific doses.
+</div>
 </main>
-
-<footer>PharmaMind AI | Pharmacy Education Project</footer>
-
 <script>
-const medicines = {
-paracetamol: {
-name:"Paracetamol (Acetaminophen)",
-generic:"Paracetamol",
-class:"Non-opioid analgesic and antipyretic",
-pharmacology:"Analgesic and antipyretic medicine.",
-mechanism:"Its exact mechanism is not fully understood. It acts mainly within the central nervous system to reduce pain and fever, partly through modulation of prostaglandin pathways.",
-uses:"Mild to moderate pain and fever.",
-dosage:"Dose depends on age, body weight, formulation and liver health. Follow the product label or a clinician's prescription. Avoid combining multiple products containing paracetamol.",
-sideEffects:"Usually well tolerated at recommended doses. Possible rash, nausea and, in overdose, severe liver damage.",
-contraindications:"Do not use in people with serious hypersensitivity to the medicine. Seek professional advice in significant liver disease.",
-interactions:"Regular use may affect warfarin anticoagulation. Other products containing paracetamol increase overdose risk.",
-pharmacokinetics:"Absorbed from the gastrointestinal tract and mainly metabolised in the liver. Metabolites are excreted through the kidneys.",
-precautions:"Overdose can cause serious liver injury, even before symptoms appear.",
-reference:"https://dailymed.nlm.nih.gov/dailymed/"
-},
-ibuprofen: {
-name:"Ibuprofen",
-generic:"Ibuprofen",
-class:"Non-steroidal anti-inflammatory drug (NSAID)",
-pharmacology:"Propionic acid derivative NSAID.",
-mechanism:"Reversibly inhibits cyclooxygenase enzymes COX-1 and COX-2, reducing prostaglandin synthesis and therefore pain, fever and inflammation.",
-uses:"Pain, fever and inflammatory conditions.",
-dosage:"Depends on indication, age, formulation and patient risk factors. Use the approved product label or prescription.",
-sideEffects:"Indigestion, nausea, abdominal pain, dizziness and increased risk of gastrointestinal bleeding.",
-contraindications:"Avoid in patients with serious NSAID allergy, active gastrointestinal bleeding or certain severe kidney conditions. Avoid during the last trimester of pregnancy.",
-interactions:"May interact with anticoagulants, antiplatelets, ACE inhibitors, ARBs, diuretics, lithium and methotrexate.",
-pharmacokinetics:"Well absorbed orally, highly protein-bound and metabolised in the liver. Excreted mainly through the kidneys.",
-precautions:"Can increase gastrointestinal, cardiovascular and kidney risks, particularly with prolonged use.",
-reference:"https://dailymed.nlm.nih.gov/dailymed/"
-},
-amoxicillin: {
-name:"Amoxicillin",
-generic:"Amoxicillin",
-class:"Beta-lactam antibiotic; aminopenicillin",
-pharmacology:"Broad-spectrum penicillin antibiotic.",
-mechanism:"Binds to penicillin-binding proteins and inhibits bacterial cell-wall synthesis, leading to bacterial cell death.",
-uses:"Certain susceptible bacterial infections, including some respiratory, ear and urinary tract infections.",
-dosage:"Must be selected according to infection, age, weight, kidney function and local guidelines. Complete the prescribed course as directed.",
-sideEffects:"Diarrhoea, nausea, vomiting, skin rash and allergic reactions.",
-contraindications:"Contraindicated in patients with serious hypersensitivity to amoxicillin or other beta-lactam antibiotics.",
-interactions:"Important interactions include warfarin, methotrexate and allopurinol. Check the patient's medication list.",
-pharmacokinetics:"Well absorbed orally, distributes into body fluids and is eliminated mainly unchanged by the kidneys.",
-precautions:"Antibiotics do not treat viral infections. Assess allergy history and renal function.",
-reference:"https://dailymed.nlm.nih.gov/dailymed/"
-},
-metformin: {
-name:"Metformin",
-generic:"Metformin",
-class:"Biguanide antidiabetic",
-pharmacology:"Oral glucose-lowering medicine.",
-mechanism:"Reduces hepatic glucose production, decreases intestinal glucose absorption and improves insulin sensitivity. It does not usually cause hypoglycaemia when used alone.",
-uses:"Management of type 2 diabetes mellitus alongside lifestyle measures.",
-dosage:"Individualise according to formulation, kidney function, tolerance and clinical response. Follow the prescribed product information.",
-sideEffects:"Diarrhoea, nausea, vomiting, abdominal discomfort and metallic taste. Long-term use may reduce vitamin B12 levels.",
-contraindications:"Contraindicated in severe renal impairment and certain conditions associated with metabolic acidosis.",
-interactions:"Alcohol, iodinated contrast media and some medicines affecting kidney function require special attention.",
-pharmacokinetics:"Not significantly metabolised. Excreted unchanged through the kidneys.",
-precautions:"Assess kidney function. Rarely, metformin-associated lactic acidosis can occur, especially in high-risk situations.",
-reference:"https://dailymed.nlm.nih.gov/dailymed/"
-}
-};
-
-function searchMedicine(){
-const query=document.getElementById("medicineInput").value.trim().toLowerCase();
-const output=document.getElementById("medicineResult");
-if(!query){
-output.innerHTML="<p>Please enter a medicine name.</p>";
+async function searchDrug(){
+const name=document.getElementById("drug").value.trim();
+const result=document.getElementById("result");
+if(!name){
+result.innerHTML="Please enter a medicine name.";
 return;
 }
-const drug=medicines[query];
-if(!drug){
-output.innerHTML="<p>Medicine not found in this prototype database. More medicines will be added.</p>";
-return;
-}
-const fields=[
-["Generic name",drug.generic],
-["Drug class",drug.class],
-["Pharmacological information",drug.pharmacology],
-["Mechanism of action",drug.mechanism],
-["Indications / Uses",drug.uses],
-["Dosage information",drug.dosage],
-["Side effects",drug.sideEffects],
-["Contraindications",drug.contraindications],
-["Drug interactions",drug.interactions],
-["Pharmacokinetics",drug.pharmacokinetics],
-["Warnings and precautions",drug.precautions]
-];
-let html="<h3>"+drug.name+"</h3>";
-fields.forEach(function(item){
-html+="<div class='field'><strong>"+item[0]+"</strong>"+item[1]+"</div>";
+result.innerHTML="Searching medicine database...";
+try{
+const url="https://rxnav.nlm.nih.gov/REST/drugs.json?name="+encodeURIComponent(name);
+const response=await fetch(url);
+if(!response.ok)throw new Error("Database unavailable");
+const data=await response.json();
+const groups=data.drugGroup?.conceptGroup||[];
+let html="";
+groups.forEach(group=>{
+(group.conceptProperties||[]).forEach(drug=>{
+html+=`<div class="item">
+<strong>${drug.name||"Unknown medicine"}</strong><br>
+<small>Type: ${drug.tty||"Not specified"} | RxCUI: ${drug.rxcui||"N/A"}</small>
+</div>`;
 });
-html+="<p><a href='"+drug.reference+"' target='_blank'>Check official drug information resources</a></p>";
-output.innerHTML=html;
+});
+result.innerHTML=html||"No matching medicine found. Try another spelling or generic name.";
+}catch(error){
+result.innerHTML="Could not connect to the medicine database. Check your internet connection and try again.";
 }
-
-function askAssistant(){
-const question=document.getElementById("question").value.trim();
-const answer=document.getElementById("answer");
-if(!question){
-answer.innerHTML="<p>Please enter a question.</p>";
-return;
-}
-answer.innerHTML="<p>The AI connection is not configured yet. This is the initial interface. A secure AI backend will be connected in a later development stage.</p>";
 }
 </script>
 </body>
