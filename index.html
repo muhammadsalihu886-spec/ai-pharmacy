@@ -1,74 +1,230 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
+<title>Pharma AI – Drug Reference</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PharmaMind AI</title>
 <style>
-body{font-family:Arial;background:#f2f7f6;margin:0;color:#183b36}
-header{background:#075b52;color:white;text-align:center;padding:25px}
-main{max-width:750px;margin:25px auto;padding:15px}
-.card{background:white;padding:20px;border-radius:12px;margin-bottom:18px}
-input{width:95%;padding:13px;border:1px solid #ccc;border-radius:8px;font-size:16px}
-button{padding:13px 20px;background:#08796b;color:white;border:0;border-radius:8px;margin-top:12px}
-.result{line-height:1.6;overflow-wrap:anywhere}
-.item{padding:12px;border-bottom:1px solid #ddd}
-small{color:#667}
-.notice{background:#fff1d5;padding:12px;border-radius:8px;font-size:13px}
+:root{--bg:#f4f7f8;--card:#fff;--tx:#12262b;--mu:#5b6f75;--pr:#0b7a75;--bd:#d8e2e4;--wr:#fff4d6;--er:#fde4e4}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b1e;--card:#172a2e;--tx:#e6f0f1;--mu:#9bb1b6;--pr:#3cc4bb;--bd:#27434a;--wr:#3a3217;--er:#3d1f1f}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--pr);color:#fff;padding:14px 16px}header h1{margin:0;font-size:20px}header p{margin:2px 0 0;font-size:12px;opacity:.9}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+nav button{flex:none;border:1px solid var(--bd);background:var(--bg);color:var(--tx);padding:8px 12px;border-radius:20px;cursor:pointer}
+nav button.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+main{max-width:900px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+input{width:100%;padding:11px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:16px}
+label{display:block;font-size:13px;color:var(--mu);margin-bottom:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+.btn{background:var(--pr);color:#fff;border:0;padding:11px 16px;border-radius:8px;cursor:pointer;font-size:15px}
+.btn.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.warn{background:var(--wr);border-radius:8px;padding:10px;font-size:13px;margin:10px 0}
+.err{background:var(--er);border-radius:8px;padding:10px;margin:10px 0}
+.mu{color:var(--mu);font-size:13px}.tag{display:inline-block;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:2px 9px;margin:2px;font-size:12px}
+details{border:1px solid var(--bd);border-radius:8px;margin:6px 0;background:var(--card)}
+summary{cursor:pointer;padding:10px;font-weight:600}details>div{padding:0 12px 12px;white-space:pre-wrap;word-break:break-word}
+.na{color:var(--mu);font-style:italic}.item{cursor:pointer}.item:hover{border-color:var(--pr)}
+a{color:var(--pr)}h2{margin:0 0 8px;font-size:18px}
 </style>
 </head>
 <body>
-<header>
-<h1>💊 PharmaMind AI</h1>
-<p>Worldwide Medicine Information Search</p>
-</header>
-<main>
-<div class="card">
-<h2>Search Medicines</h2>
-<p>Enter a generic or brand medicine name.</p>
-<input id="drug" placeholder="e.g. Paracetamol, Amoxicillin">
-<br>
-<button onclick="searchDrug()">Search Medicine</button>
-<div id="result" class="result"></div>
-</div>
-<div class="card">
-<h2>Pharmacy AI Assistant</h2>
-<p>AI assistant connection will be added in a later stage.</p>
-</div>
-<div class="notice">
-This is an educational prototype. RxNorm is a US National Library of Medicine drug terminology database, not a complete worldwide list of medicines. Search results do not provide prescribing advice or patient-specific doses.
-</div>
-</main>
+<header><h1>💊 Pharma AI</h1><p>Drug reference for pharmacy students &amp; professionals • Data: FDA / DailyMed labels via openFDA, RxNorm</p></header>
+<nav id="navbar"></nav>
+<main id="app"></main>
+
 <script>
-async function searchDrug(){
-const name=document.getElementById("drug").value.trim();
-const result=document.getElementById("result");
-if(!name){
-result.innerHTML="Please enter a medicine name.";
-return;
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get:(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DISCLAIMER='⚠️ For education and reference only. Always verify with the BNF, official product information or a qualified pharmacist/physician before any clinical use.';
+const FDA='https://api.fda.gov/drug/label.json';
+let cache=[];
+
+/* UK/Nigerian (INN/BAN) names -> US names used in FDA labels */
+const SYN={'paracetamol':'acetaminophen','salbutamol':'albuterol','adrenaline':'epinephrine','noradrenaline':'norepinephrine','frusemide':'furosemide','pethidine':'meperidine','lignocaine':'lidocaine','glyceryl trinitrate':'nitroglycerin','rifampicin':'rifampin','amoxycillin':'amoxicillin','cotrimoxazole':'sulfamethoxazole','co-trimoxazole':'sulfamethoxazole','ciclosporin':'cyclosporine','thyroxine':'levothyroxine','benzylpenicillin':'penicillin g','chlorphenamine':'chlorpheniramine','phenobarbitone':'phenobarbital','isoprenaline':'isoproterenol','cefalexin':'cephalexin','aciclovir':'acyclovir','glibenclamide':'glyburide','colecalciferol':'cholecalciferol','acetylsalicylic acid':'aspirin','amfetamine':'amphetamine','sulphadoxine':'sulfadoxine','vitamin c':'ascorbic acid'};
+const alt=t=>SYN[String(t).toLowerCase().trim()]||null;
+
+const TABS=[['search','🔍 Search'],['calc','🧮 Dose Calculator'],['inter','⚡ Interactions'],['fav','⭐ Favourites'],['hist','🕘 History']];
+function renderNav(t){$('#navbar').innerHTML=TABS.map(([k,l])=>`<button class="${k===t?'on':''}" onclick="go('${k}')">${l}</button>`).join('');}
+function go(t){renderNav(t);({search:vSearch,calc:vCalc,inter:vInter,fav:vFav,hist:vHist})[t]();}
+
+/* ---------- data layer ---------- */
+async function fda(search,limit){
+  const r=await fetch(`${FDA}?search=${search}&limit=${limit||10}`);
+  if(!r.ok)return [];
+  const j=await r.json();return j.results||[];
 }
-result.innerHTML="Searching medicine database...";
-try{
-const url="https://rxnav.nlm.nih.gov/REST/drugs.json?name="+encodeURIComponent(name);
-const response=await fetch(url);
-if(!response.ok)throw new Error("Database unavailable");
-const data=await response.json();
-const groups=data.drugGroup?.conceptGroup||[];
-let html="";
-groups.forEach(group=>{
-(group.conceptProperties||[]).forEach(drug=>{
-html+=`<div class="item">
-<strong>${drug.name||"Unknown medicine"}</strong><br>
-<small>Type: ${drug.tty||"Not specified"} | RxCUI: ${drug.rxcui||"N/A"}</small>
-</div>`;
-});
-});
-result.innerHTML=html||"No matching medicine found. Try another spelling or generic name.";
-}catch(error){
-result.innerHTML="Could not connect to the medicine database. Check your internet connection and try again.";
+const q=t=>encodeURIComponent('"'+t+'"');
+const nameQ=t=>`openfda.generic_name:${q(t)}+OR+openfda.brand_name:${q(t)}+OR+openfda.substance_name:${q(t)}`;
+async function spell(t){
+  try{const r=await fetch(`https://rxnav.nlm.nih.gov/REST/spellingsuggestions.json?name=${encodeURIComponent(t)}`);
+  const j=await r.json();return (j.suggestionGroup&&j.suggestionGroup.suggestionList&&j.suggestionGroup.suggestionList.suggestion)||[];}catch(e){return[]}
 }
+async function findByName(t){
+  let r=await fda(nameQ(t),25);
+  if(!r.length&&alt(t))r=await fda(nameQ(alt(t)),25);
+  return r;
 }
+async function smartSearch(t){
+  let res=await fda(nameQ(t),25),note='';
+  if(!res.length&&alt(t)){res=await fda(nameQ(alt(t)),25);if(res.length)note=`Searched as “${alt(t)}” (the US/FDA name for ${t}).`;}
+  if(!res.length){
+    for(const s of (await spell(t)).slice(0,3)){res=await fda(nameQ(s),25);if(res.length){note=`Showing results for “${s}” (spelling corrected).`;break;}}
+  }
+  if(!res.length){res=await fda(`openfda.pharm_class_epc:${q(t)}+OR+openfda.pharm_class_moa:${q(t)}+OR+openfda.pharm_class_cs:${q(t)}`,25);if(res.length)note='Matched by drug class.';}
+  if(!res.length){res=await fda(`indications_and_usage:${q(t)}`,25);if(res.length)note='Matched by indication.';}
+  return {res,note};
+}
+const gn=d=>{const o=d.openfda||{};return (o.generic_name||o.substance_name||['Unknown'])[0];};
+const bn=d=>(d.openfda&&d.openfda.brand_name)||[];
+const txt=(d,...keys)=>{for(const k of keys){if(d[k]&&d[k].length)return d[k].join('\n\n');}return null;};
+
+/* ---------- search ---------- */
+function vSearch(){
+  $('#app').innerHTML=`<div class="card"><div class="row"><input id="qi" placeholder="Drug name, brand, class or indication (e.g. paracetamol, Augmentin, statin, malaria)" onkeydown="if(event.key==='Enter')doSearch()"><button class="btn" style="flex:0 0 auto" onclick="doSearch()">Search</button></div>
+  <div class="warn">${DISCLAIMER}</div></div><div id="out"></div>`;
+}
+async function doSearch(){
+  const t=$('#qi').value.trim();if(!t)return;
+  $('#out').innerHTML='<div class="card">Searching…</div>';
+  try{
+    const {res,note}=await smartSearch(t);
+    if(!res.length){$('#out').innerHTML=`<div class="err">No label found for “${esc(t)}”. Not available in this database — check the sources below.${srcLinks(t)}</div>`;return;}
+    addHist(t);cache=res;
+    const uniq=[...new Map(res.map((d,i)=>[gn(d).toLowerCase(),i])).values()];
+    if(uniq.length===1){show(uniq[0],note);return;}
+    $('#out').innerHTML=(note?`<p class="mu">${esc(note)}</p>`:'')+uniq.map(i=>`<div class="card item" onclick="show(${i})"><b>${esc(gn(cache[i]))}</b><br><span class="mu">${esc(bn(cache[i]).slice(0,4).join(', '))}</span><br>${((cache[i].openfda&&cache[i].openfda.pharm_class_epc)||[]).map(c=>`<span class="tag">${esc(c)}</span>`).join('')}</div>`).join('');
+  }catch(e){$('#out').innerHTML='<div class="err">Network error. Check your internet connection and try again.</div>';}
+}
+function srcLinks(t){const e=encodeURIComponent(t);return `<p class="mu">Check: <a target="_blank" rel="noopener" href="https://bnf.nice.org.uk/search/?q=${e}">BNF</a> • <a target="_blank" rel="noopener" href="https://medlineplus.gov/search/?query=${e}">MedlinePlus</a> • <a target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&amp;query=${e}">DailyMed</a> • <a target="_blank" rel="noopener" href="https://www.who.int/search?query=${e}">WHO</a></p>`;}
+
+const SECTIONS=[
+ ['Boxed warning',['boxed_warning']],
+ ['Indications & clinical uses',['indications_and_usage','purpose']],
+ ['Dosage & administration (adult, paediatric, geriatric, frequency, duration, max daily dose, renal/hepatic adjustment — as stated on label)',['dosage_and_administration']],
+ ['Dosage forms & strengths',['dosage_forms_and_strengths','how_supplied']],
+ ['Contraindications',['contraindications','do_not_use']],
+ ['Warnings & precautions',['warnings_and_cautions','warnings','precautions','general_precautions','ask_doctor','stop_use']],
+ ['Side effects / Adverse drug reactions',['adverse_reactions']],
+ ['Drug interactions',['drug_interactions']],
+ ['Use in specific populations',['use_in_specific_populations']],
+ ['Pregnancy',['pregnancy','pregnancy_or_breast_feeding']],
+ ['Breastfeeding / lactation',['lactation','nursing_mothers']],
+ ['Paediatric use',['pediatric_use']],
+ ['Geriatric use',['geriatric_use']],
+ ['Overdose, toxicity & management',['overdosage']],
+ ['Mechanism of action',['mechanism_of_action']],
+ ['Pharmacodynamics',['pharmacodynamics']],
+ ['Pharmacokinetics (ADME)',['pharmacokinetics']],
+ ['Clinical pharmacology (general)',['clinical_pharmacology']],
+ ['Counselling points',['information_for_patients','patient_counseling_information','spl_patient_package_insert','information_for_patients_or_caregivers']]
+];
+function show(i,note){
+  const d=cache[i],name=gn(d);
+  const grp=cache.filter(x=>gn(x).toLowerCase()===name.toLowerCase());
+  const pick=(...keys)=>{for(const g of grp){const t=txt(g,...keys);if(t)return t;}return null;};
+  const uni=f=>[...new Set(grp.flatMap(g=>(g.openfda&&g.openfda[f])||[]))];
+  const isFav=store.get('fav',[]).includes(name);
+  const tags=(a,max)=>(a&&a.length)?a.slice(0,max||60).map(x=>`<span class="tag">${esc(x)}</span>`).join(''):'<span class="na">Not available in this label</span>';
+  const epc=uni('pharm_class_epc');
+  const setid=d.set_id||(d.openfda&&d.openfda.spl_set_id&&d.openfda.spl_set_id[0]);
+  let h=`<div class="card"><h2>${esc(name)}</h2>${note?`<p class="mu">${esc(note)}</p>`:''}
+  <button class="btn sec" onclick="toggleFav(${i},this)">${isFav?'★ Remove favourite':'☆ Add to favourites'}</button>
+  <p><b>Brand names:</b><br>${tags(uni('brand_name'),40)}</p>
+  <p><b>Drug class (established pharmacologic class):</b><br>${tags(epc)}</p>
+  <p><b>Mechanism class:</b><br>${tags(uni('pharm_class_moa'))}</p>
+  <p><b>Physiologic effect:</b><br>${tags(uni('pharm_class_pe'))}</p>
+  <p><b>Chemical class:</b><br>${tags(uni('pharm_class_cs'))}</p>
+  <p><b>Route of administration:</b><br>${tags(uni('route'))}</p>
+  <p><b>Therapeutic class:</b> <span class="na">${epc.length?'See drug class above':'Not available in this label'}</span></p></div>
+  <div class="warn">${DISCLAIMER}<br>Note: label strengths (e.g. tablet sizes) are product strengths — they are NOT the recommended dose.</div>`;
+  h+=SECTIONS.map(([title,keys],n)=>{
+    const t=pick(...keys);
+    return `<details ${t&&n<3?'open':''}><summary>${esc(title)}</summary><div>${t?esc(t):'<span class="na">Not available in this label. Check BNF / official product information.</span>'}</div></details>`;
+  }).join('');
+  h+=`<div class="card"><b>Sources</b><ul>
+  <li>openFDA drug label database (FDA-approved US labelling)</li>
+  ${setid?`<li><a target="_blank" rel="noopener" href="https://dailymed.nlm.nih.gov/dailymed/lookup.cfm?setid=${encodeURIComponent(setid)}">DailyMed official label</a></li>`:''}
+  ${d.effective_time?`<li class="mu">Label effective date: ${esc(d.effective_time)}</li>`:''}</ul>
+  <p class="mu">UK/WHO references (verify there):</p>${srcLinks(name)}</div>`;
+  $('#out').innerHTML=h;window.scrollTo({top:0,behavior:'smooth'});
+}
+function toggleFav(i,b){
+  const n=gn(cache[i]);let f=store.get('fav',[]);
+  if(f.includes(n)){f=f.filter(x=>x!==n);b.textContent='☆ Add to favourites';}else{f.push(n);b.textContent='★ Remove favourite';}
+  store.set('fav',f);
+}
+function addHist(t){let h=store.get('hist',[]).filter(x=>x!==t);h.unshift(t);store.set('hist',h.slice(0,30));}
+
+/* ---------- favourites / history ---------- */
+function listView(key,title,empty){
+  const a=store.get(key,[]);
+  $('#app').innerHTML=`<div class="card"><h2>${title}</h2>${a.length?a.map((x,idx)=>`<div class="card item" onclick="runFrom('${key}',${idx})">${esc(x)}</div>`).join(''):`<p class="mu">${empty}</p>`}
+  ${a.length?`<button class="btn sec" onclick="clearList('${key}')">Clear all</button>`:''}</div>`;
+}
+function clearList(key){store.set(key,[]);go(key);}
+const vFav=()=>listView('fav','⭐ Favourite drugs','No favourites yet.');
+const vHist=()=>listView('hist','🕘 Search history','No searches yet.');
+function runFrom(key,idx){const x=store.get(key,[])[idx];if(!x)return;go('search');$('#qi').value=x;doSearch();}
+
+/* ---------- dosage calculator ---------- */
+function vCalc(){
+  $('#app').innerHTML=`<div class="card"><h2>🧮 Weight-based dose calculator</h2>
+  <p class="mu">Enter the dose from a trusted reference (BNF, label). This tool only does the arithmetic.</p>
+  <div class="row"><div><label>Patient weight (kg)</label><input id="cw" type="number" step="any" inputmode="decimal"></div>
+  <div><label>Dose (mg/kg per dose)</label><input id="cdk" type="number" step="any" inputmode="decimal"></div>
+  <div><label>Doses per day</label><input id="cf" type="number" value="3" inputmode="decimal"></div></div><br>
+  <div class="row"><div><label>Max single dose (mg, optional)</label><input id="cms" type="number" step="any" inputmode="decimal"></div>
+  <div><label>Max daily dose (mg, optional)</label><input id="cmd" type="number" step="any" inputmode="decimal"></div>
+  <div><label>Liquid strength (mg per 5 mL, optional)</label><input id="cls" type="number" step="any" inputmode="decimal"></div></div><br>
+  <button class="btn" onclick="calc()">Calculate</button><div id="cr"></div>
+  <div class="warn">${DISCLAIMER}</div></div>`;
+}
+function calc(){
+  const w=+$('#cw').value,dk=+$('#cdk').value,f=+$('#cf').value,ms=+$('#cms').value,md=+$('#cmd').value,ls=+$('#cls').value;
+  if(!(w>0&&dk>0&&f>0)){$('#cr').innerHTML='<div class="err">Enter weight, dose (mg/kg) and doses per day.</div>';return;}
+  let dose=w*dk,msg='';
+  if(ms&&dose>ms){dose=ms;msg+=`<div class="warn">Calculated dose exceeded max single dose; capped at ${ms} mg.</div>`;}
+  const daily=dose*f;
+  if(md&&daily>md){msg+=`<div class="err">Daily total ${daily.toFixed(0)} mg exceeds max daily dose ${md} mg — reduce dose or frequency.</div>`;}
+  $('#cr').innerHTML=`<div class="card"><b>Dose per administration:</b> ${dose.toFixed(1)} mg<br><b>Frequency:</b> ${f} time(s)/day<br><b>Total daily:</b> ${daily.toFixed(1)} mg (${(daily/w).toFixed(1)} mg/kg/day)
+  ${ls?`<br><b>Volume per dose:</b> ${(dose/ls*5).toFixed(1)} mL`:''}</div>${msg}`;
+}
+
+/* ---------- interactions ---------- */
+function vInter(){
+  $('#app').innerHTML=`<div class="card"><h2>⚡ Drug interaction checker</h2>
+  <div class="row"><input id="ia" placeholder="Drug A"><input id="ib" placeholder="Drug B"></div><br>
+  <button class="btn" onclick="checkInter()">Check</button><div id="ir"></div>
+  <div class="warn">Based on label “Drug interactions” text only. No match does NOT mean the combination is safe — verify in the BNF/Stockley's.</div></div>`;
+}
+function mentions(srcRes,targetName,targetRes){
+  if(!srcRes.length)return null;
+  const src=srcRes.find(d=>d.drug_interactions&&d.drug_interactions.length);
+  if(!src)return 'NOLABEL';
+  const names=[targetName,alt(targetName)];
+  targetRes.slice(0,5).forEach(d=>{const o=d.openfda||{};names.push(...(o.generic_name||[]),...(o.brand_name||[]).slice(0,3));});
+  const keys=[...new Set(names.filter(Boolean).map(x=>x.toLowerCase()).filter(x=>x.length>=4))];
+  const t=src.drug_interactions.join('\n');
+  return t.split(/\n+|\.\s+/).filter(s=>keys.some(k=>s.toLowerCase().includes(k))).slice(0,6);
+}
+async function checkInter(){
+  const a=$('#ia').value.trim(),b=$('#ib').value.trim();if(!a||!b)return;
+  $('#ir').innerHTML='Checking…';
+  try{
+    const [ra,rb]=await Promise.all([findByName(a),findByName(b)]);
+    const r1=mentions(ra,b,rb),r2=mentions(rb,a,ra);
+    let h='';
+    if(!ra.length||!rb.length)h+=`<div class="err">No label found for ${!ra.length?esc(a):''} ${!rb.length?esc(b):''}.</div>`;
+    const blk=(from,to,r)=>r===null?'':r==='NOLABEL'?`<p class="na">${esc(from)}: no interaction section in label.</p>`:r.length?`<div class="card"><b>From ${esc(from)} label (mentions ${esc(to)}):</b><br>${r.map(s=>'• '+esc(s)).join('<br>')}</div>`:`<p class="na">${esc(from)} label: no specific mention of ${esc(to)} found.</p>`;
+    h+=blk(a,b,r1)+blk(b,a,r2);
+    $('#ir').innerHTML=h;
+  }catch(e){$('#ir').innerHTML='<div class="err">Network error.</div>';}
+}
+
+go('search');
 </script>
 </body>
 </html>
