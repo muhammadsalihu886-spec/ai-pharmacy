@@ -1,8 +1,6 @@
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
   if (req.method === "OPTIONS") return res.status(200).end();
 
@@ -13,78 +11,66 @@ export default async function handler(req, res) {
   const name = String(req.query.name || "").trim();
 
   if (!name) {
-    return res.status(400).json({ error: "Enter a medicine name" });
+    return res.status(400).json({ error: "Enter medicine name" });
   }
 
-  const searchName = name.toLowerCase() === "paracetamol"
-    ? "acetaminophen"
-    : name;
-
   try {
-    const rxUrl =
-      "https://rxnav.nlm.nih.gov/REST/rxclass/class/byDrugName.json?" +
-      new URLSearchParams({ drugName: searchName });
+    const queryName = name.toLowerCase() === "paracetamol"
+      ? "acetaminophen"
+      : name;
 
-    const fdaUrl =
-      "https://api.fda.gov/drug/label.json?" +
+    const url = "https://api.fda.gov/drug/label.json?" +
       new URLSearchParams({
-        search: `openfda.generic_name:"${searchName}"`,
-        limit: "1"
+        search: `openfda.generic_name:"${queryName}"`,
+        limit: "5"
       });
 
-    const [rxResponse, fdaResponse] = await Promise.all([
-      fetch(rxUrl),
-      fetch(fdaUrl)
-    ]);
+    const response = await fetch(url);
+    const data = await response.json();
 
-    const rxData = rxResponse.ok ? await rxResponse.json() : {};
-    const fdaData = fdaResponse.ok ? await fdaResponse.json() : {};
+    if (!response.ok || !data.results?.length) {
+      return res.status(404).json({
+        error: "No FDA label found for this medicine"
+      });
+    }
 
-    const rxItems =
-      rxData.rxclassdata?.rxclassDrugInfoList?.rxclassDrugInfo || [];
+    const labels = data.results;
 
-    const items = Array.isArray(rxItems) ? rxItems : [rxItems];
+    function getField(key) {
+      for (const label of labels) {
+        if (label[key]?.length) return label[key];
+      }
+      return [];
+    }
 
-    const classes = items
-      .map(item => item.rxclassMinConceptItem)
-      .filter(Boolean);
+    const drugClasses = [];
+    const moa = [];
 
-    const drugClasses = [
-      ...new Set(
-        classes
-          .filter(item => item.classType === "EPC")
-          .map(item => item.className)
-      )
-    ];
-
-    const moaClasses = [
-      ...new Set(
-        classes
-          .filter(item => item.classType === "MOA")
-          .map(item => item.className)
-      )
-    ];
-
-    const label = fdaData.results?.[0] || {};
-
-    const pick = value => value || [];
+    for (const label of labels) {
+      drugClasses.push(...(label.openfda?.pharm_class_epc || []));
+      drugClasses.push(...(label.openfda?.pharm_class_cs || []));
+      drugClasses.push(...(label.openfda?.pharm_class_moa || []));
+      moa.push(...(label.mechanism_of_action || []));
+    }
 
     return res.status(200).json({
       medicine: name,
-      drugClass: [
-        ...new Set([
-          ...drugClasses,
-          ...(label.pharm_class_epc || [])
-        ])
-      ],
-      mechanismOfAction: pick(label.mechanism_of_action),
-      mechanismClassifications: moaClasses,
-      indications: pick(label.indications_and_usage),
-      contraindications: pick(label.contraindications),
-      adultDose: pick(label.dosage_and_administration),
-      childDose: pick(label.pediatric_use),
-      sideEffects: pick(label.adverse_reactions),
-      sources: ["NLM RxClass", "US FDA Drug Labels"]
+
+      drugClass: [...new Set(drugClasses)],
+      mechanismOfAction: [...new Set(moa)],
+
+      indications: getField("indications_and_usage"),
+      contraindications: getField("contraindications"),
+
+      adultDose: getField("dosage_and_administration"),
+      childDose: getField("pediatric_use"),
+
+      sideEffects: getField("adverse_reactions"),
+
+      dosageNote:
+        "Dosage instructions are shown from official labels. Check the exact formulation, indication, age, weight and maximum daily dose before prescribing.",
+
+      sources: ["US FDA Drug Labels"]
     });
 
   } catch (error) {
