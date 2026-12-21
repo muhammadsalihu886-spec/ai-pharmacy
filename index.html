@@ -3,320 +3,160 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PharmaMind AI</title>
-
 <style>
-* {
-  box-sizing: border-box;
-  font-family: Arial, sans-serif;
-}
-body {
-  margin: 0;
-  background: #f3f6fa;
-  color: #172536;
-}
-header {
-  background: #075b50;
-  color: white;
-  padding: 22px;
-  text-align: center;
-}
-header h1 { margin: 0 0 8px; }
-nav {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  padding: 15px;
-  background: white;
-}
-nav button {
-  padding: 12px 18px;
-  border: 0;
-  border-radius: 8px;
-  background: #e5efed;
-  color: #075b50;
-  font-weight: bold;
-  cursor: pointer;
-}
-nav button.active {
-  background: #075b50;
-  color: white;
-}
-main {
-  max-width: 750px;
-  margin: 20px auto;
-  padding: 15px;
-}
-.section {
-  display: none;
-}
-.section.active { display: block; }
-.card {
-  background: white;
-  padding: 20px;
-  margin-bottom: 15px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px #0000000d;
-}
-input {
-  width: 100%;
-  padding: 13px;
-  margin: 8px 0 14px;
-  border: 1px solid #ccd5dc;
-  border-radius: 8px;
-  font-size: 16px;
-}
-.action {
-  width: 100%;
-  padding: 14px;
-  background: #075b50;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: bold;
-  cursor: pointer;
-}
-.result {
-  white-space: pre-wrap;
-  line-height: 1.6;
-  color: #344454;
-}
-h2 { color: #075b50; }
-h3 { color: #075b50; margin-bottom: 5px; }
-.note {
-  color: #657585;
-  font-size: 13px;
-  line-height: 1.5;
-}
-.output {
-  background: #eaf4f1;
-  padding: 15px;
-  border-radius: 8px;
-  margin-top: 15px;
-  line-height: 1.7;
-}
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#f3f6fa;color:#172536}
+header{background:#075b50;color:white;text-align:center;padding:25px}
+header h1{margin:0}
+nav{display:flex;gap:10px;justify-content:center;background:white;padding:15px}
+button{cursor:pointer;border:0;border-radius:8px;padding:13px;font-weight:bold}
+nav button{background:#e5efed;color:#075b50}
+nav button.active,.primary{background:#075b50;color:white}
+main{max-width:750px;margin:20px auto;padding:12px}
+.section{display:none}
+.section.active{display:block}
+.card{background:white;padding:18px;margin-bottom:14px;border-radius:12px;box-shadow:0 2px 8px #0001}
+input{width:100%;padding:14px;margin:8px 0 15px;border:1px solid #ccd5dc;border-radius:8px;font-size:16px}
+.primary{width:100%;font-size:16px}
+h2,h3{color:#075b50}
+.result{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.note{font-size:13px;color:#667}
 </style>
 </head>
-
 <body>
 
 <header>
-  <h1>PharmaMind AI</h1>
-  <p>Your Simple Pharmacy Information Assistant</p>
+<h1>PharmaMind AI</h1>
+<p>Medicine Information & Dose Calculator</p>
 </header>
 
 <nav>
-  <button class="active" onclick="showSection('medicine', this)">
-    Medicine Search
-  </button>
-  <button onclick="showSection('calculator', this)">
-    Dose Calculator
-  </button>
+<button class="active" onclick="showTab('medicine',this)">Medicine Search</button>
+<button onclick="showTab('calculator',this)">Dose Calculator</button>
 </nav>
 
 <main>
 
-<!-- MEDICINE SEARCH -->
 <section id="medicine" class="section active">
-
-  <div class="card">
-    <h2>Medicine Search</h2>
-    <p>Enter a generic medicine name.</p>
-
-    <input id="drugName" placeholder="Example: Paracetamol">
-
-    <button class="action" onclick="searchMedicine()">
-      Search Medicine
-    </button>
-  </div>
-
-  <div id="medicineResult"></div>
-
-  <p class="note">
-    Information is retrieved from available US FDA drug labels.
-    Drug labels may differ by country and product.
-  </p>
-
+<div class="card">
+<h2>Medicine Search</h2>
+<p>Enter generic medicine name</p>
+<input id="medicineName" placeholder="Example: Paracetamol">
+<button class="primary" onclick="searchMedicine()">Search Medicine</button>
+</div>
+<div id="medicineResult"></div>
 </section>
 
-<!-- SEPARATE DOSE CALCULATOR -->
 <section id="calculator" class="section">
+<div class="card">
+<h2>Dose Calculator</h2>
 
-  <div class="card">
-    <h2>Dose Calculator</h2>
-    <p>Enter the prescribed dose and patient's weight.</p>
+<label>Patient weight (kg)</label>
+<input type="number" id="weight" placeholder="Example: 20">
 
-    <label>Patient's weight (kg)</label>
-    <input type="number" id="weight" placeholder="Example: 20" min="0">
+<label>Prescribed dose (mg/kg)</label>
+<input type="number" id="dose" placeholder="Example: 10">
 
-    <label>Prescribed dose (mg/kg)</label>
-    <input type="number" id="dose" placeholder="Example: 10" min="0">
+<label>Concentration (mg/5 mL) - optional</label>
+<input type="number" id="concentration" placeholder="Example: 250">
 
-    <label>Liquid concentration (mg/5 mL) - optional</label>
-    <input type="number" id="concentration" placeholder="Example: 250" min="0">
-
-    <button class="action" onclick="calculateDose()">
-      Calculate Dose
-    </button>
-
-    <div id="calculationResult" class="output" style="display:none"></div>
-  </div>
-
-  <p class="note">
-    This calculator performs arithmetic only. It does not determine
-    the correct or safe dose. Always verify the prescribed dose,
-    maximum dose and frequency using a reliable clinical reference.
-  </p>
-
+<button class="primary" onclick="calculateDose()">Calculate Dose</button>
+<div id="calcResult" class="card" style="display:none"></div>
+</div>
+<p class="note">This calculator only performs arithmetic. Always verify the prescribed dose, maximum dose and frequency with a reliable clinical reference.</p>
 </section>
 
 </main>
 
 <script>
-function showSection(sectionId, button) {
-  document.querySelectorAll(".section").forEach(section => {
-    section.classList.remove("active");
-  });
+const API = "https://ai-pharmacy-c2sq.vercel.app/api/medicine";
 
-  document.getElementById(sectionId).classList.add("active");
-
-  document.querySelectorAll("nav button").forEach(btn => {
-    btn.classList.remove("active");
-  });
-
-  button.classList.add("active");
+function showTab(id,button){
+ document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+ button.classList.add("active");
 }
 
-function displayField(title, value) {
-  const content = Array.isArray(value) ? value.join("\n\n") : value;
-
-  return `
-    <div class="card">
-      <h3>${title}</h3>
-      <div class="result">${escapeHTML(content || "Not available in this label.")}</div>
-    </div>
-  `;
+function safe(value){
+ return String(value).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
 }
 
-function escapeHTML(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
+function formatValue(value){
+ if(!value || (Array.isArray(value)&&!value.length))
+  return "Not found in the connected references.";
+
+ if(Array.isArray(value))
+  return value.map(x=>safe(x)).join("\n\n");
+
+ return safe(value);
 }
 
-async function searchMedicine() {
-  const input = document.getElementById("drugName");
-  const result = document.getElementById("medicineResult");
-  const drug = input.value.trim().toLowerCase();
-
-  if (!drug) {
-    alert("Please enter a medicine name.");
-    return;
-  }
-
-  result.innerHTML = '<div class="card">Searching medicine information...</div>';
-
-  const names = drug === "paracetamol"
-    ? ["acetaminophen", "paracetamol"]
-    : [drug];
-
-  try {
-    let label = null;
-
-    for (const name of names) {
-      const query = `openfda.generic_name:"${name}" OR openfda.brand_name:"${name}"`;
-
-      const url = "https://api.fda.gov/drug/label.json?" +
-        new URLSearchParams({
-          search: query,
-          limit: "1"
-        });
-
-      const response = await fetch(url);
-
-      if (!response.ok) continue;
-
-      const data = await response.json();
-
-      if (data.results && data.results.length > 0) {
-        label = data.results[0];
-        break;
-      }
-    }
-
-    if (!label) {
-      result.innerHTML = `
-        <div class="card">
-          Medicine information not found in the available FDA labels.
-          Try the generic name or another spelling.
-        </div>`;
-      return;
-    }
-
-    const mechanism = label.mechanism_of_action;
-    const indications = label.indications_and_usage;
-    const contraindications = label.contraindications;
-    const adultDose = label.dosage_and_administration;
-    const childDose = label.pediatric_use;
-    const sideEffects = label.adverse_reactions;
-
-    result.innerHTML =
-      `<div class="card"><h2>Medicine Information</h2>
-      <p>Search result: ${escapeHTML(drug)}</p></div>` +
-
-      displayField("1. Mechanism of Action", mechanism) +
-      displayField("2. Indications", indications) +
-      displayField("3. Contraindications", contraindications) +
-      displayField("4. Adult Dosage / Dosage Instructions", adultDose) +
-      displayField("5. Child Dosage / Pediatric Information", childDose) +
-      displayField("6. Side Effects", sideEffects);
-
-  } catch (error) {
-    result.innerHTML = `
-      <div class="card">
-        Unable to retrieve information. Check your internet connection
-        and try again.
-      </div>`;
-  }
+function field(title,value){
+ return `<div class="card"><h3>${title}</h3><div class="result">${formatValue(value)}</div></div>`;
 }
 
-function calculateDose() {
-  const weight = Number(document.getElementById("weight").value);
-  const dose = Number(document.getElementById("dose").value);
-  const concentration = Number(document.getElementById("concentration").value);
+async function searchMedicine(){
+ const name=document.getElementById("medicineName").value.trim();
+ const output=document.getElementById("medicineResult");
 
-  const output = document.getElementById("calculationResult");
+ if(!name){alert("Enter a medicine name");return;}
 
-  if (!weight || !dose || weight <= 0 || dose <= 0) {
-    alert("Enter a valid weight and prescribed dose.");
-    return;
-  }
+ output.innerHTML='<div class="card">Searching medical references...</div>';
 
-  const totalMg = weight * dose;
+ try{
+  const response=await fetch(API+"?name="+encodeURIComponent(name));
+  const data=await response.json();
 
-  let answer = `
-    <strong>Calculated dose:</strong><br>
-    ${totalMg.toFixed(2)} mg per dose
-  `;
+  if(!response.ok) throw new Error(data.error || "Medicine not found");
 
-  if (concentration > 0) {
-    const volume = (totalMg / concentration) * 5;
+  output.innerHTML=
+   `<div class="card"><h2>${safe(data.medicine)}</h2>
+   <p class="note">Sources: ${formatValue(data.sources)}</p></div>`+
+   field("Drug Class",data.drugClass)+
+   field("Mechanism of Action",data.mechanismOfAction)+
+   field("Mechanism Classifications",data.mechanismClassifications)+
+   field("Indications",data.indications)+
+   field("Contraindications",data.contraindications)+
+   field("Adult Dosage",data.adultDose)+
+   field("Child Dosage",data.childDose)+
+   field("Side Effects",data.sideEffects)+
+   `<p class="note">Clinical information must be checked against current official references and local prescribing guidelines. Missing information is not a recommendation to assume a dose.</p>`;
 
-    answer += `
-      <br><strong>Liquid volume:</strong><br>
-      ${volume.toFixed(2)} mL per dose
-    `;
-  }
+ }catch(error){
+  output.innerHTML=`<div class="card">Search failed: ${safe(error.message)}. Please try again.</div>`;
+ }
+}
 
-  output.innerHTML = answer;
-  output.style.display = "block";
+function calculateDose(){
+ const weight=Number(document.getElementById("weight").value);
+ const dose=Number(document.getElementById("dose").value);
+ const concentration=Number(document.getElementById("concentration").value);
+ const output=document.getElementById("calcResult");
+
+ if(weight<=0||dose<=0||!Number.isFinite(weight)||!Number.isFinite(dose)){
+  alert("Enter valid weight and prescribed dose.");
+  return;
+ }
+
+ const mg=weight*dose;
+ let result=`Calculated amount: ${mg.toFixed(2)} mg per dose`;
+
+ if(concentration>0 && Number.isFinite(concentration)){
+  const ml=(mg/concentration)*5;
+  result+=`\nLiquid volume: ${ml.toFixed(2)} mL per dose`;
+ }else if(concentration<0){
+  alert("Concentration cannot be negative.");
+  return;
+ }
+
+ output.textContent=result;
+ output.style.display="block";
 }
 </script>
-
 </body>
 </html>
