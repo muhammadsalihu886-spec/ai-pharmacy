@@ -5,224 +5,318 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PharmaMind AI</title>
+
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f2f7f6;color:#183b36;font-family:Arial,sans-serif}
-header{background:#075b52;color:white;text-align:center;padding:25px 15px}
-header h1{margin:0 0 8px}
-main{max-width:850px;margin:25px auto;padding:0 14px}
-.card{background:white;padding:20px;border-radius:13px;margin-bottom:18px;box-shadow:0 3px 12px #0000000c}
-h2{color:#075b52}
-input{width:100%;padding:14px;border:1px solid #ccd8d8;border-radius:8px;font-size:16px}
-button{background:#08796b;color:white;border:0;padding:13px 20px;border-radius:8px;margin-top:12px;font-size:15px}
-button:disabled{opacity:.5}
-#result{margin-top:20px;line-height:1.6;overflow-wrap:anywhere}
-.section{border-bottom:1px solid #e4ebea;padding:14px 0}
-.section h3{color:#075b52;margin:0 0 8px;font-size:16px}
-.section p{margin:0;white-space:pre-wrap}
-.note{background:#fff2d9;padding:13px;border-radius:8px;font-size:13px;line-height:1.5}
-.source{font-size:12px;color:#607570}
-footer{text-align:center;padding:20px;color:#607570;font-size:12px}
+* {
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+body {
+  margin: 0;
+  background: #f3f6fa;
+  color: #172536;
+}
+header {
+  background: #075b50;
+  color: white;
+  padding: 22px;
+  text-align: center;
+}
+header h1 { margin: 0 0 8px; }
+nav {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 15px;
+  background: white;
+}
+nav button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #e5efed;
+  color: #075b50;
+  font-weight: bold;
+  cursor: pointer;
+}
+nav button.active {
+  background: #075b50;
+  color: white;
+}
+main {
+  max-width: 750px;
+  margin: 20px auto;
+  padding: 15px;
+}
+.section {
+  display: none;
+}
+.section.active { display: block; }
+.card {
+  background: white;
+  padding: 20px;
+  margin-bottom: 15px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #0000000d;
+}
+input {
+  width: 100%;
+  padding: 13px;
+  margin: 8px 0 14px;
+  border: 1px solid #ccd5dc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.action {
+  width: 100%;
+  padding: 14px;
+  background: #075b50;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.result {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  color: #344454;
+}
+h2 { color: #075b50; }
+h3 { color: #075b50; margin-bottom: 5px; }
+.note {
+  color: #657585;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.output {
+  background: #eaf4f1;
+  padding: 15px;
+  border-radius: 8px;
+  margin-top: 15px;
+  line-height: 1.7;
+}
 </style>
 </head>
+
 <body>
 
 <header>
-<h1>💊 PharmaMind AI</h1>
-<p>Worldwide Clinical Drug Information</p>
+  <h1>PharmaMind AI</h1>
+  <p>Your Simple Pharmacy Information Assistant</p>
 </header>
 
+<nav>
+  <button class="active" onclick="showSection('medicine', this)">
+    Medicine Search
+  </button>
+  <button onclick="showSection('calculator', this)">
+    Dose Calculator
+  </button>
+</nav>
+
 <main>
-<div class="card">
-<h2>Drug Information Search</h2>
-<p>Search by generic medicine name.</p>
 
-<input id="drugInput"
-placeholder="e.g. Paracetamol, Ibuprofen, Amoxicillin">
+<!-- MEDICINE SEARCH -->
+<section id="medicine" class="section active">
 
-<button id="searchButton" onclick="searchDrug()">
-Search Medicine
-</button>
+  <div class="card">
+    <h2>Medicine Search</h2>
+    <p>Enter a generic medicine name.</p>
 
-<div id="result"></div>
-</div>
+    <input id="drugName" placeholder="Example: Paracetamol">
 
-<div class="card">
-<h2>PharmaMind AI Assistant</h2>
-<p>Clinical pharmacy AI connection will be developed separately.</p>
-</div>
+    <button class="action" onclick="searchMedicine()">
+      Search Medicine
+    </button>
+  </div>
 
-<div class="note">
-<strong>Clinical safety notice:</strong>
-This platform provides educational drug information.
-Always verify dosage against current official prescribing
-information and local clinical guidelines. Never use
-automatically retrieved information as an individual
-prescription.
-</div>
+  <div id="medicineResult"></div>
+
+  <p class="note">
+    Information is retrieved from available US FDA drug labels.
+    Drug labels may differ by country and product.
+  </p>
+
+</section>
+
+<!-- SEPARATE DOSE CALCULATOR -->
+<section id="calculator" class="section">
+
+  <div class="card">
+    <h2>Dose Calculator</h2>
+    <p>Enter the prescribed dose and patient's weight.</p>
+
+    <label>Patient's weight (kg)</label>
+    <input type="number" id="weight" placeholder="Example: 20" min="0">
+
+    <label>Prescribed dose (mg/kg)</label>
+    <input type="number" id="dose" placeholder="Example: 10" min="0">
+
+    <label>Liquid concentration (mg/5 mL) - optional</label>
+    <input type="number" id="concentration" placeholder="Example: 250" min="0">
+
+    <button class="action" onclick="calculateDose()">
+      Calculate Dose
+    </button>
+
+    <div id="calculationResult" class="output" style="display:none"></div>
+  </div>
+
+  <p class="note">
+    This calculator performs arithmetic only. It does not determine
+    the correct or safe dose. Always verify the prescribed dose,
+    maximum dose and frequency using a reliable clinical reference.
+  </p>
+
+</section>
+
 </main>
 
-<footer>
-PharmaMind AI | Drug Information Project
-</footer>
-
 <script>
-const synonyms = {
-"paracetamol":"acetaminophen",
-"acetaminophen":"acetaminophen"
-};
+function showSection(sectionId, button) {
+  document.querySelectorAll(".section").forEach(section => {
+    section.classList.remove("active");
+  });
 
-function safe(value){
-return String(value || "Information not available in this source.")
-.replace(/&/g,"&amp;")
-.replace(/</g,"&lt;")
-.replace(/>/g,"&gt;")
-.replace(/"/g,"&quot;");
+  document.getElementById(sectionId).classList.add("active");
+
+  document.querySelectorAll("nav button").forEach(btn => {
+    btn.classList.remove("active");
+  });
+
+  button.classList.add("active");
 }
 
-function getText(record,field){
-const value=record[field];
-if(!value)return "";
-return Array.isArray(value)?value.join("\n\n"):String(value);
+function displayField(title, value) {
+  const content = Array.isArray(value) ? value.join("\n\n") : value;
+
+  return `
+    <div class="card">
+      <h3>${title}</h3>
+      <div class="result">${escapeHTML(content || "Not available in this label.")}</div>
+    </div>
+  `;
 }
 
-function section(title,value){
-if(!value){
-return `<div class="section">
-<h3>${safe(title)}</h3>
-<p>Not available in the retrieved label.</p>
-</div>`;
-}
-return `<div class="section">
-<h3>${safe(title)}</h3>
-<p>${safe(value)}</p>
-</div>`;
+function escapeHTML(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
-async function getLabel(query,field){
-const expression=`${field}:"${query}"`;
-const url="https://api.fda.gov/drug/label.json?"+
-new URLSearchParams({
-search:expression,
-limit:"1"
-});
-const response=await fetch(url);
-if(!response.ok)throw new Error("No matching label");
-const data=await response.json();
-return data.results && data.results[0];
+async function searchMedicine() {
+  const input = document.getElementById("drugName");
+  const result = document.getElementById("medicineResult");
+  const drug = input.value.trim().toLowerCase();
+
+  if (!drug) {
+    alert("Please enter a medicine name.");
+    return;
+  }
+
+  result.innerHTML = '<div class="card">Searching medicine information...</div>';
+
+  const names = drug === "paracetamol"
+    ? ["acetaminophen", "paracetamol"]
+    : [drug];
+
+  try {
+    let label = null;
+
+    for (const name of names) {
+      const query = `openfda.generic_name:"${name}" OR openfda.brand_name:"${name}"`;
+
+      const url = "https://api.fda.gov/drug/label.json?" +
+        new URLSearchParams({
+          search: query,
+          limit: "1"
+        });
+
+      const response = await fetch(url);
+
+      if (!response.ok) continue;
+
+      const data = await response.json();
+
+      if (data.results && data.results.length > 0) {
+        label = data.results[0];
+        break;
+      }
+    }
+
+    if (!label) {
+      result.innerHTML = `
+        <div class="card">
+          Medicine information not found in the available FDA labels.
+          Try the generic name or another spelling.
+        </div>`;
+      return;
+    }
+
+    const mechanism = label.mechanism_of_action;
+    const indications = label.indications_and_usage;
+    const contraindications = label.contraindications;
+    const adultDose = label.dosage_and_administration;
+    const childDose = label.pediatric_use;
+    const sideEffects = label.adverse_reactions;
+
+    result.innerHTML =
+      `<div class="card"><h2>Medicine Information</h2>
+      <p>Search result: ${escapeHTML(drug)}</p></div>` +
+
+      displayField("1. Mechanism of Action", mechanism) +
+      displayField("2. Indications", indications) +
+      displayField("3. Contraindications", contraindications) +
+      displayField("4. Adult Dosage / Dosage Instructions", adultDose) +
+      displayField("5. Child Dosage / Pediatric Information", childDose) +
+      displayField("6. Side Effects", sideEffects);
+
+  } catch (error) {
+    result.innerHTML = `
+      <div class="card">
+        Unable to retrieve information. Check your internet connection
+        and try again.
+      </div>`;
+  }
 }
 
-async function searchDrug(){
-const input=document.getElementById("drugInput");
-const output=document.getElementById("result");
-const button=document.getElementById("searchButton");
+function calculateDose() {
+  const weight = Number(document.getElementById("weight").value);
+  const dose = Number(document.getElementById("dose").value);
+  const concentration = Number(document.getElementById("concentration").value);
 
-let name=input.value.trim().toLowerCase();
+  const output = document.getElementById("calculationResult");
 
-if(!name){
-output.innerHTML="Please enter a medicine name.";
-return;
-}
+  if (!weight || !dose || weight <= 0 || dose <= 0) {
+    alert("Enter a valid weight and prescribed dose.");
+    return;
+  }
 
-const searchName=synonyms[name] || name;
+  const totalMg = weight * dose;
 
-button.disabled=true;
-output.innerHTML="Searching official drug information...";
+  let answer = `
+    <strong>Calculated dose:</strong><br>
+    ${totalMg.toFixed(2)} mg per dose
+  `;
 
-try{
-let record=null;
+  if (concentration > 0) {
+    const volume = (totalMg / concentration) * 5;
 
-try{
-record=await getLabel(searchName,"openfda.generic_name");
-}catch(error){}
+    answer += `
+      <br><strong>Liquid volume:</strong><br>
+      ${volume.toFixed(2)} mL per dose
+    `;
+  }
 
-if(!record){
-try{
-record=await getLabel(searchName,"openfda.brand_name");
-}catch(error){}
-}
-
-if(!record){
-output.innerHTML=`
-<h3>Medicine not found</h3>
-<p>No matching FDA label was found for this search.
-Try the active ingredient's alternative name.</p>`;
-return;
-}
-
-const info=record.openfda || {};
-
-const generic=(info.generic_name || []).join(", ");
-const brands=(info.brand_name || []).join(", ");
-const strengths=(info.product_ndc || []).join(", ");
-const source="https://dailymed.nlm.nih.gov/dailymed/";
-
-let html=`
-<h2>${safe(generic || name)}</h2>
-<p><strong>Generic name:</strong> ${safe(generic)}</p>
-<p><strong>Brand name in retrieved label:</strong> ${safe(brands)}</p>
-<p class="source">Source: US FDA submitted drug label</p>
-`;
-
-html+=section("Drug classification",
-(info.pharm_class_epc || []).join(", ") ||
-(info.pharm_class_moa || []).join(", "));
-
-html+=section("Available dosage forms and strengths",
-getText(record,"dosage_forms_and_strengths"));
-
-html+=section("Mechanism of action",
-getText(record,"mechanism_of_action") ||
-getText(record,"clinical_pharmacology"));
-
-html+=section("Indications",
-getText(record,"indications_and_usage"));
-
-html+=section("Adult and general dosage",
-getText(record,"dosage_and_administration"));
-
-html+=section("Paediatric dosage and use",
-getText(record,"pediatric_use"));
-
-html+=section("Contraindications",
-getText(record,"contraindications"));
-
-html+=section("Side effects / Adverse reactions",
-getText(record,"adverse_reactions"));
-
-html+=section("Warnings and precautions",
-getText(record,"warnings_and_precautions"));
-
-html+=section("Drug interactions",
-getText(record,"drug_interactions"));
-
-html+=`
-<div class="section">
-<h3>Official reference</h3>
-<p><a href="${source}" target="_blank">
-Open DailyMed drug information</a></p>
-</div>
-<div class="note">
-The information above comes from one retrieved
-US drug label. It may not represent every brand,
-formulation or country. If a dose or section is absent,
-do not assume that the information does not exist.
-Verify it using an appropriate national prescribing
-reference before clinical use.
-</div>
-`;
-
-output.innerHTML=html;
-
-}catch(error){
-output.innerHTML=`
-<p>Unable to retrieve a matching drug label.</p>
-<p>Check your internet connection or try another
-generic medicine name.</p>`;
-}finally{
-button.disabled=false;
-}
+  output.innerHTML = answer;
+  output.style.display = "block";
 }
 </script>
+
 </body>
 </html>
