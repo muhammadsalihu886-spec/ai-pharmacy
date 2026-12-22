@@ -1,569 +1,339 @@
 
 const FDA_LABEL_URL = "https://api.fda.gov/drug/label.json";
 const FDA_NDC_URL = "https://api.fda.gov/drug/ndc.json";
+const RXCLASS_URL = "https://rxnav.nlm.nih.gov/REST/rxclass/class/byDrugName.json";
 
-const LIMIT = 30;
+const SOURCES = [
+  "FDA Drug Labels — https://open.fda.gov/apis/drug/label/",
+  "FDA National Drug Code — https://open.fda.gov/apis/drug/ndc/",
+  "DailyMed — https://dailymed.nlm.nih.gov/"
+];
 
 function clean(value) {
-  if (value === null || value === undefined) return "";
-  if (Array.isArray(value)) {
-    return value.map(clean).filter(Boolean).join("\n");
-  }
-  if (typeof value === "object") return "";
-  return String(value).replace(/\s+/g, " ").trim();
-}
-
-function norm(value) {
-  return clean(value)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+  if (!value) return "";
+  if (Array.isArray(value)) value = value.join(" ");
+  return String(value)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
+function first(value) {
+  return Array.isArray(value) ? clean(value[0]) : clean(value);
+}
+
 function unique(values) {
-  return [...new Set(values.map(clean).filter(Boolean))];
+  return [...new Set(values.filter(Boolean))];
 }
 
-function field(record, name) {
-  return clean(record?.[name]);
+function getOpenFDA(label) {
+  return label?.openfda || {};
 }
 
-function openFDA(record) {
-  return record?.openfda || {};
+function getGeneric(label) {
+  const fda = getOpenFDA(label);
+  return first(fda.generic_name) ||
+    first(fda.substance_name) ||
+    first(label?.generic_name);
 }
 
-function getIngredients(record) {
-  const fda = openFDA(record);
-
-  const values = [
-    ...(Array.isArray(fda.substance_name) ? fda.substance_name : []),
-    ...(Array.isArray(record?.active_ingredient)
-      ? record.active_ingredient
-      : []),
-    ...(Array.isArray(record?.active_ingredient_table)
-      ? record.active_ingredient_table
-      : [])
-  ];
-
-  return unique(values);
+function getBrand(label) {
+  return first(getOpenFDA(label).brand_name) ||
+    first(label?.brand_name);
 }
 
-function getNDCIngredients(product) {
-  return unique(
-    (product?.active_ingredients || []).map(item => item?.name)
-  );
-}
-
-function isCombination(record) {
-  return getIngredients(record).length > 1;
-}
-
-function containsTerm(value, term) {
-  const a = norm(value);
-  const b = norm(term);
-
-  return !!a && !!b && (
-    a === b ||
-    a.startsWith(b + " ") ||
-    a.includes(" " + b + " ")
-  );
-}
-
-function matchesIngredient(record, query) {
-  const fda = openFDA(record);
-
-  const names = [
-    ...(fda.generic_name || []),
+function getIngredients(label) {
+  const fda = getOpenFDA(label);
+  return unique([
     ...(fda.substance_name || []),
-    ...(record?.active_ingredient || []),
-    ...(record?.active_ingredient_table || [])
-  ];
-
-  return names.some(name => containsTerm(name, query));
+    ...(fda.generic_name || [])
+  ].map(clean));
 }
 
-function matchesBrand(record, query) {
-  const brands = [
-    ...(openFDA(record).brand_name || []),
-    ...(record?.brand_name ? [record.brand_name] : [])
-  ];
-
-  return brands.some(name => norm(name) === norm(query));
-}
-
-function getGeneric(record) {
-  const fda = openFDA(record);
-
-  return clean(
-    fda.generic_name?.[0] ||
-    record?.generic_name ||
-    record?.active_ingredient?.[0] ||
-    record?.active_ingredient_table?.[0]
-  );
-}
-
-function getBrand(record) {
-  const fda = openFDA(record);
-
-  return clean(
-    fda.brand_name?.[0] ||
-    record?.brand_name
-  );
-}
-
-function getLabelTitle(record) {
-  return clean(
-    record?.openfda?.brand_name?.[0] ||
-    record?.openfda?.generic_name?.[0] ||
-    record?.brand_name ||
-    record?.generic_name ||
-    record?.set_id ||
-    "Medicine label"
-  );
-}
-
-function getLabelURL(record) {
-  const setId = clean(record?.set_id);
-  if (!setId) return "";
-
-  return `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${encodeURIComponent(setId)}`;
-}
-
-function getText(record, names) {
-  for (const name of names) {
-    const value = clean(record?.[name]);
-    if (value) return value;
+function getSection(label, keys) {
+  for (const key of keys) {
+    const value = label?.[key];
+    if (value) return first(value);
   }
   return "";
 }
 
-function extractSection(text, startPattern, stopPattern) {
+function extractSubsection(text, headingPattern, nextPattern) {
   if (!text) return "";
 
-  const start = text.search(startPattern);
-  if (start < 0) return "";
+  const heading = text.search(headingPattern);
+  if (heading < 0) return "";
 
-  const remaining = text.slice(start);
-  const stop = remaining.slice(1).search(stopPattern);
+  const remaining = text.slice(heading);
+  const next = remaining.slice(1).search(nextPattern);
 
-  return (stop >= 0
-    ? remaining.slice(0, stop + 1)
-    : remaining
-  ).trim();
+  return clean(next < 0
+    ? remaining
+    : remaining.slice(0, next + 1));
 }
 
-function getAdultDose(record) {
-  const text = field(record, "dosage_and_administration");
-  if (!text) return "";
-
-  const adult = extractSection(
+function getDoseSections(text) {
+  const adult = extractSubsection(
     text,
-    /(?:^|\n)\s*2\.1\b[^\n]*/i,
-    /(?:^|\n)\s*2\.(?:2|3|4|5|6)\b/i
+    /\b2\.\d+\s+(?:recommended\s+)?dosage.{0,100}\badults?\b/i,
+    /\b2\.\d+\s+[A-Z]/i
   );
 
-  if (adult) return adult;
+  const child = extractSubsection(
+    text,
+    /\b2\.\d+\s+(?:recommended\s+)?dosage.{0,100}\b(?:pediatric|children|child)\b/i,
+    /\b2\.\d+\s+[A-Z]/i
+  );
 
-  if (/pediatric|children|child dosage/i.test(text)) {
-    return "The label contains dosage information, but a separate adult dosage subsection could not be reliably identified. Review the full source label.";
+  return { adult, child };
+}
+
+function getAdultDose(label) {
+  const text = getSection(label, ["dosage_and_administration"]);
+  if (!text) return "Not specified in the selected label.";
+
+  const sections = getDoseSections(text);
+
+  if (sections.adult) return sections.adult;
+
+  const combined = text.match(
+    /\b2\.\d+\s+[^.]{0,180}\b(?:adults?|pediatric|children)\b/i
+  );
+
+  if (combined) {
+    const start = combined.index;
+    const next = text.slice(start + 1).search(/\b2\.\d+\s+[A-Z]/i);
+    return clean(next < 0 ? text.slice(start) : text.slice(start, start + next + 1));
   }
 
-  return text;
+  return "See the selected label for dosage instructions.";
 }
 
-function getChildDose(record) {
-  const text = field(record, "dosage_and_administration");
+function getChildDose(label) {
+  const text = getSection(label, ["dosage_and_administration"]);
+  if (!text) return "Not specified in the selected label.";
 
-  const pediatric = extractSection(
-    text,
-    /(?:^|\n)\s*2\.(?:2|3)\b[^\n]*(?:pediatric|children|child)/i,
-    /(?:^|\n)\s*2\.(?:3|4|5|6)\b/i
+  const sections = getDoseSections(text);
+
+  if (sections.child) return sections.child;
+
+  const combined = text.match(
+    /\b2\.\d+\s+[^.]{0,180}\b(?:pediatric|children|child)\b/i
   );
 
+  if (combined) {
+    const start = combined.index;
+    const next = text.slice(start + 1).search(/\b2\.\d+\s+[A-Z]/i);
+    return clean(next < 0 ? text.slice(start) : text.slice(start, start + next + 1));
+  }
+
+  const pediatric = getSection(label, ["pediatric_use"]);
   if (pediatric) return pediatric;
 
-  const pediatricUse = field(record, "pediatric_use");
-
-  if (pediatricUse) {
-    return "Pediatric-use information is available, but a separate pediatric dosage was not reliably identified in the dosage section. " +
-      pediatricUse;
-  }
-
-  return "Pediatric dosage is not specified in this label.";
+  return "Not specified in the selected label.";
 }
 
-function getStrengthText(record) {
-  return getText(record, [
-    "dosage_forms_and_strengths",
-    "dosage_forms_and_strengths_table"
-  ]);
-}
+function getMechanism(label) {
+  const direct = getSection(label, ["mechanism_of_action"]);
+  if (direct) return direct;
 
-function getDosageForm(record) {
-  const fda = openFDA(record);
-
-  const official = clean(fda.dosage_form?.[0]);
-  if (official) return official;
-
-  const text = getStrengthText(record);
-
-  if (text) {
-    const forms = [
-      "extended-release tablets",
-      "extended release tablets",
-      "delayed-release tablets",
-      "oral suspension",
-      "oral solution",
-      "injection",
-      "injectable",
-      "capsules",
-      "tablets",
-      "cream",
-      "ointment",
-      "syrup",
-      "suspension",
-      "solution",
-      "powder",
-      "gel",
-      "drops"
-    ];
-
-    const found = forms.find(form =>
-      new RegExp("\\b" + form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i")
-        .test(text)
-    );
-
-    if (found) return found;
-  }
-
-  return "";
-}
-
-function getClass(record) {
-  const fda = openFDA(record);
-
-  const official = unique([
-    ...(fda.pharm_class_epc || []),
-    ...(fda.pharm_class_cs || []),
-    ...(fda.pharm_class_moa || []),
-    ...(fda.pharm_class_pe || [])
-  ]);
-
-  if (official.length) return official.join("; ");
-
-  const evidence = [
-    field(record, "description"),
-    field(record, "indications_and_usage"),
-    field(record, "clinical_pharmacology"),
-    field(record, "mechanism_of_action")
-  ].join(" ");
-
-  const knownClasses = [
-    ["biguanide", /\bbiguanide\b/i],
-    ["penicillin antibacterial", /\bpenicillin(?:s)?\b/i],
-    ["cephalosporin antibacterial", /\bcephalosporin(?:s)?\b/i],
-    ["macrolide antibacterial", /\bmacrolide(?:s)?\b/i],
-    ["nonsteroidal anti-inflammatory drug (NSAID)", /\bnonsteroidal anti[\s-]inflammatory\b|\bNSAID\b/i],
-    ["selective serotonin reuptake inhibitor (SSRI)", /\bselective serotonin reuptake inhibitor\b|\bSSRI\b/i],
-    ["angiotensin-converting enzyme inhibitor (ACE inhibitor)", /\bangiotensin converting enzyme inhibitor\b|\bACE inhibitor\b/i],
-    ["beta-adrenergic blocker", /\bbeta[\s-]adrenergic blocking\b|\bbeta blocker\b/i],
-    ["statin", /\bHMG-CoA reductase inhibitor\b|\bstatin\b/i]
-  ];
-
-  const found = knownClasses
-    .filter(([, pattern]) => pattern.test(evidence))
-    .map(([name]) => name);
-
-  return unique(found).join("; ");
-}
-
-function getRoute(record) {
-  const fda = openFDA(record);
-
-  return clean(
-    fda.route?.join(", ") ||
-    record?.route
+  const clinical = getSection(label, ["clinical_pharmacology"]);
+  const mechanism = extractSubsection(
+    clinical,
+    /\b12\.1\s+Mechanism of Action\b/i,
+    /\b12\.\d+\s+[A-Z]/
   );
+
+  return mechanism || "Not specified in the selected label.";
 }
 
-function getManufacturer(record) {
-  const fda = openFDA(record);
+function getStrength(label) {
+  const text = getSection(label, ["dosage_forms_and_strengths"]);
+  if (!text) return "";
 
-  return clean(
-    fda.manufacturer_name?.[0] ||
-    record?.labeler_name
-  );
+  const matches = text.match(
+    /\b\d+(?:\.\d+)?\s*(?:mg|mcg|micrograms?|g|gram|mEq|units?)(?:\s*\/\s*\d+(?:\.\d+)?\s*(?:mL|ml|L))?\b/gi
+  ) || [];
+
+  return unique(matches.map(x => clean(x))).join("; ");
 }
 
-function makeLabelProductMatch(record, ndcProducts) {
-  const ndcCodes = openFDA(record).product_ndc || [];
-
-  return ndcProducts.find(product => {
-    const code = clean(product?.product_ndc);
-    return code && ndcCodes.some(ndc =>
-      code === ndc || code.startsWith(ndc + "-") || ndc.startsWith(code + "-")
-    );
-  });
+function getDosageForm(label) {
+  const fda = getOpenFDA(label);
+  return first(fda.dosage_form) ||
+    first(label?.dosage_forms_and_strengths)
+      .replace(/^\d+\s+DOSAGE FORMS AND STRENGTHS\s*/i, "")
+      .split(/[.;]/)[0];
 }
 
-function getNDCStrength(product) {
-  if (!product) return "";
-
-  return unique(
-    (product.active_ingredients || []).map(item => item?.strength)
-  ).join(", ");
+function getRoute(label) {
+  return first(getOpenFDA(label).route);
 }
 
-function getNDCForm(product) {
-  return clean(product?.dosage_form);
+function getManufacturer(label) {
+  return first(getOpenFDA(label).manufacturer_name);
 }
 
-function getNDCProductName(product) {
-  return clean(
-    product?.brand_name ||
-    product?.generic_name
-  );
+function getLabelTitle(label) {
+  return first(label?.openfda?.brand_name) ||
+    first(label?.openfda?.generic_name) ||
+    "Medicine label";
 }
 
-function getNDCRoute(product) {
-  return clean(
-    Array.isArray(product?.route)
-      ? product.route.join(", ")
-      : product?.route
-  );
+function getDailyMedUrl(label) {
+  const setId = first(label?.openfda?.spl_set_id);
+  return setId
+    ? `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${encodeURIComponent(setId)}`
+    : "https://dailymed.nlm.nih.gov/";
 }
 
-function productSummary(product) {
-  const ingredients = getNDCIngredients(product);
+function getDrugClass(name) {
+  return fetch(
+    `${RXCLASS_URL}?drugName=${encodeURIComponent(name)}`
+  )
+    .then(r => r.ok ? r.json() : null)
+    .then(data => {
+      const items = data?.rxclassDrugInfoList?.rxclassDrugInfo || [];
+      const classes = unique(items.map(
+        x => clean(x?.rxclassMinConceptItem?.className)
+      ));
+      return classes.slice(0, 4).join("; ");
+    })
+    .catch(() => "");
+}
+
+function getProducts(label) {
+  const fda = getOpenFDA(label);
+  const ingredients = getIngredients(label);
 
   return {
-    name: getNDCProductName(product),
-    genericName: clean(product?.generic_name),
-    brandName: clean(product?.brand_name),
-    strength: getNDCStrength(product),
-    dosageForm: getNDCForm(product),
-    route: getNDCRoute(product),
-    productNDC: clean(product?.product_ndc),
     ingredients,
     isCombination: ingredients.length > 1,
-    source: "FDA National Drug Code Directory"
+    products: []
   };
 }
 
-async function fetchFDA(url) {
+function shortText(text, max = 1800) {
+  const value = clean(text);
+  if (!value) return "Not specified in the selected label.";
+  return value.length > max
+    ? value.slice(0, max).trim() + "..."
+    : value;
+}
+
+async function searchFDA(query) {
+  const terms = [
+    `openfda.generic_name:"${query}"`,
+    `openfda.brand_name:"${query}"`,
+    `openfda.substance_name:"${query}"`
+  ];
+
+  for (const term of terms) {
+    const url = new URL(FDA_LABEL_URL);
+    url.searchParams.set("search", term);
+    url.searchParams.set("limit", "10");
+
+    try {
+      const response = await fetch(url.toString());
+      const data = await response.json();
+
+      if (response.ok && data?.results?.length) {
+        return data.results;
+      }
+    } catch (_) {}
+  }
+
+  return [];
+}
+
+async function searchNDC(query) {
+  const url = new URL(FDA_NDC_URL);
+  url.searchParams.set(
+    "search",
+    `brand_name:"${query}" OR generic_name:"${query}"`
+  );
+  url.searchParams.set("limit", "15");
+
   try {
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" }
-    });
-
-    if (!response.ok) return [];
-
+    const response = await fetch(url.toString());
     const data = await response.json();
-    return Array.isArray(data.results) ? data.results : [];
-  } catch {
+    return response.ok ? data.results || [] : [];
+  } catch (_) {
     return [];
   }
 }
 
-function makeSearchURL(base, query) {
-  return base + "?search=" + encodeURIComponent(query) +
-    "&limit=" + LIMIT;
-}
+function makeResponse(query, label, drugClass, ndcProducts) {
+  const fda = getOpenFDA(label);
+  const productInfo = getProducts(label);
 
-async function searchLabels(query) {
-  const q = query.replace(/"/g, '\\"');
+  const indications = getSection(label, ["indications_and_usage"]);
+  const contraindications = getSection(label, ["contraindications"]);
+  const sideEffects = getSection(label, ["adverse_reactions"]);
+  const warnings = getSection(label, [
+    "warnings_and_cautions",
+    "warnings"
+  ]);
+  const interactions = getSection(label, ["drug_interactions"]);
 
-  const searches = [
-    `openfda.generic_name:"${q}"`,
-    `openfda.brand_name:"${q}"`,
-    `openfda.substance_name:"${q}"`,
-    `active_ingredient:"${q}"`
-  ];
+  const strength = getStrength(label);
+  const dosageForm = getDosageForm(label);
 
-  const results = await Promise.all(
-    searches.map(search =>
-      fetchFDA(makeSearchURL(FDA_LABEL_URL, search))
-    )
-  );
-
-  const all = results.flat();
-  const seen = new Set();
-
-  return all.filter(record => {
-    const id = clean(record?.set_id) ||
-      getLabelTitle(record) + getGeneric(record);
-
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
-}
-
-async function searchNDC(query) {
-  const q = query.replace(/"/g, '\\"');
-
-  const searches = [
-    `generic_name:"${q}"`,
-    `brand_name:"${q}"`,
-    `active_ingredients.name:"${q}"`
-  ];
-
-  const results = await Promise.all(
-    searches.map(search =>
-      fetchFDA(makeSearchURL(FDA_NDC_URL, search))
-    )
-  );
-
-  const all = results.flat();
-  const seen = new Set();
-
-  return all.filter(record => {
-    const id = clean(record?.product_ndc) +
-      clean(record?.brand_name) +
-      clean(record?.generic_name);
-
-    if (seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
-}
-
-function chooseLabel(records, query) {
-  if (!records.length) return null;
-
-  const exactBrands = records.filter(record =>
-    matchesBrand(record, query)
-  );
-
-  if (exactBrands.length) {
-    return exactBrands[0];
-  }
-
-  const ingredientMatches = records.filter(record =>
-    matchesIngredient(record, query)
-  );
-
-  const singleIngredient = ingredientMatches.filter(record =>
-    !isCombination(record)
-  );
-
-  if (singleIngredient.length) {
-    return singleIngredient[0];
-  }
-
-  return ingredientMatches[0] || records[0];
-}
-
-function chooseNDCProducts(records, query, label) {
-  const exactBrand = records.filter(product =>
-    norm(product?.brand_name) === norm(query)
-  );
-
-  if (exactBrand.length) return exactBrand;
-
-  const ingredientMatches = records.filter(product => {
-    const ingredients = getNDCIngredients(product);
-    return ingredients.some(name => containsTerm(name, query));
-  });
-
-  const labelIngredients = getIngredients(label);
-  const singleIngredient = ingredientMatches.filter(product =>
-    getNDCIngredients(product).length === 1
-  );
-
-  if (labelIngredients.length === 1 && singleIngredient.length) {
-    return singleIngredient;
-  }
-
-  return ingredientMatches;
-}
-
-function makeResponse(query, label, ndcProducts) {
-  const fda = openFDA(label);
-
-  const matchedProduct = makeLabelProductMatch(label, ndcProducts);
-
-  const genericName = getGeneric(label);
-  const brandName = getBrand(label);
-  const ingredients = getIngredients(label);
-
-  const strengthFromNDC = getNDCStrength(matchedProduct);
-  const strengthFromLabel = getStrengthText(label);
-
-  const formFromNDC = getNDCForm(matchedProduct);
-  const formFromLabel = getDosageForm(label);
-
-  const sections = {
-    indications: field(label, "indications_and_usage"),
-    contraindications: field(label, "contraindications"),
-    adultDose: getAdultDose(label),
-    childDose: getChildDose(label),
-    sideEffects: getText(label, [
-      "adverse_reactions",
-      "adverse_reactions_table"
-    ]),
-    mechanismOfAction: getText(label, [
-      "mechanism_of_action"
-    ]),
-    drugClass: getClass(label),
-    warnings: getText(label, [
-      "warnings_and_cautions",
-      "warnings"
-    ]),
-    interactions: field(label, "drug_interactions"),
-    strength: strengthFromNDC || strengthFromLabel,
-    dosageForm: formFromNDC || formFromLabel
-  };
-
-  const products = ndcProducts.map(productSummary);
+  const products = ndcProducts.slice(0, 10).map(item => ({
+    brandName: clean(item.brand_name),
+    genericName: clean(item.generic_name),
+    strength: unique(
+      (item.active_ingredients || []).map(x => clean(x.strength))
+    ).join("; "),
+    dosageForm: clean(item.dosage_form),
+    route: clean(item.route),
+    manufacturer: clean(item.labeler_name)
+  }));
 
   return {
     requestedName: query,
-    genericName,
-    brandName,
-    ingredients,
-    isCombination: ingredients.length > 1,
-    strength: sections.strength,
-    dosageForm: sections.dosageForm,
-    route: getNDCRoute(matchedProduct) || getRoute(label),
+    genericName: getGeneric(label),
+    brandName: getBrand(label),
+    ingredients: productInfo.ingredients,
+    isCombination: productInfo.isCombination,
+
+    strength: strength || "Not specified in the selected label.",
+    dosageForm: dosageForm || "Not specified in the selected label.",
+    route: getRoute(label),
     manufacturer: getManufacturer(label),
 
-    sections,
+    sections: {
+      indications: shortText(indications),
+      contraindications: shortText(contraindications),
+      adultDose: getAdultDose(label),
+      childDose: getChildDose(label),
+      sideEffects: shortText(sideEffects),
+      mechanismOfAction: shortText(getMechanism(label)),
+      drugClass: drugClass || "Not identified in the selected sources.",
+      warnings: shortText(warnings),
+      interactions: shortText(interactions),
+      strength: strength || "Not specified in the selected label.",
+      dosageForm: dosageForm || "Not specified in the selected label."
+    },
 
     label: {
       title: getLabelTitle(label),
-      url: getLabelURL(label),
-      setId: clean(label?.set_id)
+      url: getDailyMedUrl(label),
+      setId: first(fda.spl_set_id)
     },
 
-    selectedProduct: matchedProduct
-      ? productSummary(matchedProduct)
-      : null,
-
     products,
-    candidates: products,
-
     sources: [
-      {
-        name: "FDA Drug Label",
-        url: "https://open.fda.gov/apis/drug/label/"
-      },
-      {
-        name: "FDA National Drug Code Directory",
-        url: "https://open.fda.gov/apis/drug/ndc/"
-      },
-      {
-        name: "DailyMed",
-        url: getLabelURL(label)
-      }
+      ...SOURCES,
+      `Selected DailyMed label — ${getDailyMedUrl(label)}`
     ],
 
     dataNotice:
-      "Information is extracted from US FDA drug labels and NDC records. Product availability, approved indications and labeling may differ by country. Always verify the exact product and current local prescribing information."
+      "Information is based on available US FDA and DailyMed records. Product availability and approved doses may differ by country. Verify the exact product label before clinical use."
   };
 }
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -578,12 +348,11 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const query = clean(req.query?.q || req.query?.name);
+  const query = clean(req.query?.q);
 
   if (!query) {
     return res.status(400).json({
-      error: "Enter a medicine name.",
-      example: "/api/medicine?q=Metformin"
+      error: "Enter a medicine name."
     });
   }
 
@@ -594,44 +363,33 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const [labels, ndcRecords] = await Promise.all([
-      searchLabels(query),
-      searchNDC(query)
-    ]);
+    const labels = await searchFDA(query);
 
-    const label = chooseLabel(labels, query);
-
-    if (!label) {
+    if (!labels.length) {
       return res.status(404).json({
+        error: `No matching FDA medicine label found for "${query}".`,
         requestedName: query,
-        error: "No matching FDA drug label was found.",
-        suggestions:
-          "Try the generic name, exact brand name, or active ingredient.",
-        sources: [
-          "https://open.fda.gov/apis/drug/label/",
-          "https://open.fda.gov/apis/drug/ndc/"
-        ]
+        sources: SOURCES,
+        dataNotice:
+          "This database mainly covers US FDA records. A medicine may exist in other countries without appearing here."
       });
     }
 
-    const selectedNDC = chooseNDCProducts(
-      ndcRecords,
-      query,
-      label
-    );
+    const label = labels[0];
 
-    const response = makeResponse(
-      query,
-      label,
-      selectedNDC
-    );
+    const [drugClass, ndcProducts] = await Promise.all([
+      getDrugClass(getGeneric(label) || query),
+      searchNDC(query)
+    ]);
 
-    return res.status(200).json(response);
+    return res.status(200).json(
+      makeResponse(query, label, drugClass, ndcProducts)
+    );
 
   } catch (error) {
     return res.status(500).json({
       error: "Medicine search failed.",
-      message: clean(error?.message) || "Unexpected server error."
+      details: clean(error?.message || "Unknown server error.")
     });
   }
-};
+}
