@@ -95,7 +95,7 @@ module.exports = async function handler(req, res) {
       title: uniq(found.map(i => i.name)).join(' + '),
       facts: {
         'Generic name': o.generic_name?.join(', '),
-        'Brand name (na wannan label)': o.brand_name?.join(', '),
+        'Brand name (this label)': o.brand_name?.join(', '),
         'Active ingredients': wanted.split('+').join(', '),
         'Drug class': classes.join(', '),
         'Strength': uniq(products.flatMap(p => [(p.active_ingredients || []).map(a => `${a.name} ${a.strength.replace(/\/1$/, '')}`).join(' + ')])).join('; '),
