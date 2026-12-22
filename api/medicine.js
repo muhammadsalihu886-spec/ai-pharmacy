@@ -29,7 +29,7 @@ function firstText(record, keys) {
 function pickSections(record) {
   const sections = {
     indications: firstText(record, [
-      "indications_and_usage", "indications_and_usage_table"
+      "indications_and_usage", "indications_and_usage_table", "purpose"
     ]),
     contraindications: firstText(record, [
       "contraindications", "contraindications_table"
@@ -38,16 +38,23 @@ function pickSections(record) {
       "dosage_and_administration", "dosage_and_administration_table"
     ]),
     childDose: firstText(record, [
-      "pediatric_use"
+      "pediatric_dosage", "pediatric_use"
     ]),
     sideEffects: firstText(record, [
       "adverse_reactions", "adverse_reactions_table"
     ]),
     mechanism: firstText(record, [
-      "clinical_pharmacology", "mechanism_of_action"
+      "mechanism_of_action", "clinical_pharmacology", "pharmacodynamics"
     ]),
     drugClass: firstText(record, [
       "pharmacologic_class"
+    ]),
+    strength: firstText(record, [
+      "dosage_forms_and_strengths", "dosage_forms_and_strengths_table",
+      "active_ingredient", "active_ingredient_table"
+    ]),
+    warnings: firstText(record, [
+      "warnings_and_cautions", "warnings", "boxed_warning"
     ])
   };
   return sections;
@@ -90,27 +97,42 @@ const SYNONYMS = {
 async function searchFDA(name) {
   const normalized = name.toLowerCase().trim();
   const candidates = [...new Set([normalized, SYNONYMS[normalized]].filter(Boolean))];
-  const fields = ["openfda.generic_name", "openfda.brand_name", "openfda.substance_name"];
+  const fields = ["openfda.generic_name", "openfda.substance_name"];
+  const collected = new Map();
 
   for (const candidate of candidates) {
     const safe = candidate.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     for (const field of fields) {
-      const url = `${FDA_URL}?search=${encodeURIComponent(`${field}:"${safe}"`)}&limit=5`;
+      const url = `${FDA_URL}?search=${encodeURIComponent(`${field}:"${safe}"`)}&limit=100`;
       try {
         const data = await fetchJson(url);
-        if (data.results && data.results.length) return data.results;
+        for (const record of (data.results || [])) {
+          const id = record.id || JSON.stringify(record.openfda || {});
+          collected.set(id, record);
+        }
       } catch (_) {}
     }
-    // Broader generic-name match as a fallback.
-    const broad = `${FDA_URL}?search=${encodeURIComponent(`openfda.generic_name:${safe}`)}&limit=5`;
-    try {
-      const data = await fetchJson(broad);
-      if (data.results && data.results.length) return data.results;
-    } catch (_) {}
   }
-  return [];
-}
 
+  const records = [...collected.values()];
+  const score = record => {
+    const sections = pickSections(record);
+    const ofda = record.openfda || {};
+    const generic = clean((ofda.generic_name || []).join(" ")).toLowerCase();
+    let points = 0;
+    for (const key of ["indications","contraindications","adultDose","sideEffects","mechanism","strength"]) {
+      if (sections[key]) points += 2;
+    }
+    if (generic && candidates.some(c => generic === c || generic.includes(c))) points += 5;
+    // Prefer single-ingredient labels over combination products for a single-drug search.
+    if (generic.includes(",") || generic.includes(" and ")) points -= 8;
+    if (sections.drugClass && /in combination/i.test(sections.drugClass)) points -= 3;
+    return points;
+  };
+
+  records.sort((a,b) => score(b) - score(a));
+  return records.slice(0, 10);
+}
 async function getDrugClass(name) {
   try {
     const url = `${RXNAV_URL}/rxcui.json?name=${encodeURIComponent(name)}&search=2`;
@@ -156,7 +178,14 @@ module.exports = async (req, res) => {
     const sections = pickSections(record);
     const classFromRxNav = await getDrugClass(generic || name);
 
-    if (classFromRxNav) sections.drugClass = classFromRxNav;
+    if (classFromRxNav) {
+      const classes = classFromRxNav.split(";").map(x => x.trim()).filter(Boolean);
+      const singleIngredientSearch = !/[,+]|\\band\\b/i.test(generic || name);
+      const safeClasses = singleIngredientSearch
+        ? classes.filter(x => !/in combination/i.test(x))
+        : classes;
+      if (safeClasses.length) sections.drugClass = safeClasses.join("; ");
+    }
     const result = {
       requestedName: name,
       genericName: generic || name,
