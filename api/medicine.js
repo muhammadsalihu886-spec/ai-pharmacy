@@ -79,6 +79,17 @@ module.exports = async function handler(req, res) {
       products = (await get(`${FDA}/ndc.json?search=${encodeURIComponent(s)}&limit=20`).catch(() => null))?.results || [];
     }
     const uniq = a => [...new Set(a.filter(Boolean))];
+    // Duk strengths da forms na magungunan da ingredients ɗinsu suka yi daidai
+    const q2 = wanted.split('+').map(n => `generic_name:"${n}"`).join(' AND ');
+    const all = (await get(`${FDA}/ndc.json?search=${encodeURIComponent(q2)}&limit=1000`).catch(() => null))?.results || [];
+    const forms = {};
+    for (const p of all) {
+      const ai = p.active_ingredients || [];
+      if (p.finished === false || !p.dosage_form || key(ai.map(x => x.name)) !== wanted) continue;
+      const strength = ai.map(x => String(x.strength || '').replace(/\/1$/, '')).join(' + ');
+      (forms[p.dosage_form] ||= new Set()).add(strength);
+    }
+    const allForms = Object.entries(forms).map(([f, set]) => `${f}: ${[...set].sort((x, y) => parseFloat(x) - parseFloat(y)).join(', ')}`).join(' | ');
     let classes = uniq([...(o.pharm_class_epc || []), ...products.flatMap(p => p.pharm_class || []).filter(c => c.includes('[EPC]'))]);
     if (!classes.length) {
       for (const i of found) {
@@ -100,6 +111,7 @@ module.exports = async function handler(req, res) {
         'Drug class': classes.join(', '),
         'Strength': uniq(products.flatMap(p => [(p.active_ingredients || []).map(a => `${a.name} ${a.strength.replace(/\/1$/, '')}`).join(' + ')])).join('; '),
         'Dosage form': uniq(products.map(p => p.dosage_form)).join(', '),
+        'All strengths and forms (FDA listings)': allForms,
         'Route': o.route?.join(', ')
       },
       sections: {
