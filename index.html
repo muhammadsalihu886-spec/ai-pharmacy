@@ -73,7 +73,10 @@ const fields = [
   ["Child / paediatric dosage information","childDose"],
   ["Side effects","sideEffects"],
   ["Mechanism of action / clinical pharmacology","mechanism"],
-  ["Drug class / classification","drugClass"]
+  ["Drug class / classification","drugClass"],
+  ["Product strength / dosage form","strength"],
+  ["Warnings","warnings"],
+  ["Drug interactions","interactions"]
 ];
 
 $("searchForm").addEventListener("submit", async event => {
@@ -109,8 +112,8 @@ function renderMedicine(data) {
       (value ? esc(value) : '<span class="muted">This information was not found in the retrieved label. Check the exact product information.</span>') +
       '</p></section>';
   }
-  html += '</div><p class="muted" style="margin-top:14px">Source: ' + esc(data.source || "FDA label reference") +
-    ' · <a href="' + esc(data.sourceUrl || "https://open.fda.gov/apis/drug/label/") + '" target="_blank" rel="noopener">Source details</a></p>' +
+  html += '</div><p class="muted" style="margin-top:14px">Sources: ' + esc((data.sources || ["FDA label reference"]).join("; ")) +
+    (data.label && data.label.url ? ' · <a href="' + esc(data.label.url) + '" target="_blank" rel="noopener">Open selected DailyMed label</a>' : '') + '</p>' +
     '<div class="notice">' + esc(data.disclaimer || "Verify all information before clinical use.") + '</div></div>';
   $("resultArea").innerHTML = html;
 }
