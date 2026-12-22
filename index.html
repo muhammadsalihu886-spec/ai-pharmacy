@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ha">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,14 +23,14 @@ dt{font-weight:600;color:var(--accent)}dd{margin:0 0 8px}a{color:var(--accent)}
 <main>
 <h1>Pharma AI</h1>
 <form id="f" class="row">
-  <input id="q" placeholder="Misali: metformin, amoxicillin + clavulanate">
-  <button>Nema</button>
+  <input id="q" placeholder="e.g. metformin, amoxicillin + clavulanate">
+  <button>Search</button>
 </form>
 <div class="row">
-  <select id="lang"><option value="en-US">English</option><option value="ha-NG">Hausa (idan an goya baya)</option></select>
-  <button id="mic" type="button">Yi magana</button>
-  <button id="say" type="button">Karanta</button>
-  <button id="stop" type="button">Tsaya</button>
+  <input id="lang" type="hidden" value="en-US">
+  <button id="mic" type="button">Speak</button>
+  <button id="say" type="button">Read</button>
+  <button id="stop" type="button">Stop</button>
 </div>
 <p id="status" role="status"></p>
 <div id="out"></div>
@@ -38,25 +38,27 @@ dt{font-weight:600;color:var(--accent)}dd{margin:0 0 8px}a{color:var(--accent)}
 <details>
   <summary>Dosage calculator</summary>
   <form id="calc">
-    <div class="row"><input id="wt" type="number" step="any" placeholder="Nauyi (kg)" required><input id="mgkg" type="number" step="any" placeholder="Verified mg/kg a kowane dose" required></div>
-    <div class="row"><input id="cmg" type="number" step="any" placeholder="Concentration: mg" required><input id="cml" type="number" step="any" placeholder="a cikin mL" required></div>
-    <div class="row"><input id="max" type="number" step="any" placeholder="Max mg a kowane dose (idan akwai)"><button>Lissafa</button></div>
+    <div class="row"><input id="wt" type="number" step="any" placeholder="Weight (kg)" required><input id="mgkg" type="number" step="any" placeholder="Verified mg/kg per dose" required></div>
+    <div class="row"><input id="cmg" type="number" step="any" placeholder="Concentration: mg" required><input id="cml" type="number" step="any" placeholder="in mL" required></div>
+    <div class="row"><input id="max" type="number" step="any" placeholder="Max mg per dose (if any)"><button>Calculate</button></div>
   </form>
   <p id="res"></p>
 </details>
-<p><small>Don karatu da taimako ne kawai. Bayanan daga FDA (Amurka) suke. Kafin bayar da magani, tabbatar da BNF/EMDEX da pharmacist ko likita.</small></p>
+<p><small>For education and reference only. Data comes from the US FDA. Before giving any medicine, confirm with BNF/EMDEX and a pharmacist or doctor.</small></p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
-let summary = '';
+let summary = '', seq = 0;
 
 async function search(name) {
+  const id = ++seq;
   $('out').replaceChildren(); summary = '';
-  $('status').textContent = 'Ana nema…';
+  $('status').textContent = 'Searching…';
   try {
     const r = await fetch('/api/medicine?name=' + encodeURIComponent(name));
     const d = await r.json();
+    if (id !== seq) return; // tsohon bincike, a yi watsi da shi
     if (!r.ok) {
       $('status').textContent = d.error;
       (d.suggestions || []).forEach(s => { const b = el('button', s); b.onclick = () => { $('q').value = s; search(s); }; $('out').append(b, ' '); });
@@ -64,11 +66,11 @@ async function search(name) {
     }
     $('status').textContent = '';
     const dl = el('dl');
-    for (const [k, v] of Object.entries(d.facts)) dl.append(el('dt', k), el('dd', v || 'Babu a source'));
+    for (const [k, v] of Object.entries(d.facts)) dl.append(el('dt', k), el('dd', v || 'Not in source'));
     $('out').append(el('h2', d.title), dl);
     for (const [k, v] of Object.entries(d.sections)) {
       const box = el('details');
-      const missing = k.endsWith('dose') ? 'Label bai ware shi daban ba. Duba "Full dosage section".' : 'Babu a wannan label.';
+      const missing = k.endsWith('dose') ? 'The label does not list this separately. See "Full dosage section".' : 'Not in this label.';
       box.append(el('summary', k), el('div', v || missing));
       box.open = k.endsWith('dose') && !!v;
       $('out').append(box);
@@ -76,16 +78,16 @@ async function search(name) {
     d.sources.forEach(s => { const a = el('a', s.name); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; $('out').append(a, el('br')); });
     $('out').append(el('small', 'Label date: ' + (d.updated || '?')));
     summary = `${d.title}. Drug class: ${d.facts['Drug class'] || 'not available'}. Strength: ${d.facts['Strength'] || 'not available'}. ${d.sections['Indications'].slice(0, 500)}`;
-  } catch { $('status').textContent = 'An samu matsalar network ko server.'; }
+  } catch { $('status').textContent = 'Network or server error.'; }
 }
 $('f').onsubmit = e => { e.preventDefault(); search($('q').value); };
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 $('mic').onclick = () => {
-  if (!Rec) return $('status').textContent = 'Browser ɗinka bai goyi bayan voice search ba. Gwada Chrome.';
+  if (!Rec) return $('status').textContent = 'Your browser does not support voice search. Try Chrome.';
   const r = new Rec(); r.lang = $('lang').value;
-  r.onresult = e => { $('q').value = e.results[0][0].transcript.replace(/[.?!]$/, ''); $('status').textContent = 'Duba sunan, sai ka danna Nema.'; };
-  r.onerror = () => $('status').textContent = 'Ba a ji muryar ba.';
+  r.onresult = e => { $('q').value = e.results[0][0].transcript.replace(/[.?!]$/, ''); $('status').textContent = 'Check the name, then tap Search.'; };
+  r.onerror = () => $('status').textContent = 'Could not hear you.';
   r.start();
 };
 // Bayanan label da Turanci suke, don haka ana karanta su da Turanci
@@ -95,10 +97,10 @@ $('stop').onclick = () => speechSynthesis.cancel();
 $('calc').onsubmit = e => {
   e.preventDefault();
   const [wt, mgkg, cmg, cml, max] = ['wt', 'mgkg', 'cmg', 'cml', 'max'].map(i => Number($(i).value));
-  if (![wt, mgkg, cmg, cml].every(n => n > 0)) return $('res').textContent = 'Duk lambobin dole su fi sifili.';
+  if (![wt, mgkg, cmg, cml].every(n => n > 0)) return $('res').textContent = 'All numbers must be greater than zero.';
   let mg = wt * mgkg, note = '';
-  if (max > 0 && mg > max) { note = ` (an rage daga ${+mg.toFixed(2)} mg zuwa max)`; mg = max; }
-  $('res').textContent = `Dose: ${+mg.toFixed(2)} mg${note} = ${+(mg / cmg * cml).toFixed(2)} mL a kowane dose.`;
+  if (max > 0 && mg > max) { note = ` (capped from ${+mg.toFixed(2)} mg to max)`; mg = max; }
+  $('res').textContent = `Dose: ${+mg.toFixed(2)} mg${note} = ${+(mg / cmg * cml).toFixed(2)} mL per dose.`;
 };
 </script>
 </body>
