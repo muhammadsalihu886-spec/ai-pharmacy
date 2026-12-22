@@ -1,346 +1,105 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="ha">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#075e58">
-<meta name="description" content="Pharma AI medicine information, voice search and dose calculation reference.">
-<title>Pharma AI | Medicine Assistant</title>
+<title>Pharma AI</title>
 <style>
-:root{
-  color-scheme:light;
-  --bg:#f3f7f6;--surface:#fff;--ink:#142d2a;--muted:#627773;
-  --brand:#08786f;--brand-dark:#075e58;--brand-soft:#e7f4f1;
-  --line:#dce8e5;--danger:#fff0ee;--danger-ink:#8a3025;
-  --shadow:0 10px 32px rgba(17,55,49,.07);--radius:18px;
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-button,input,select{font:inherit}
-button{cursor:pointer}
-button:disabled{opacity:.55;cursor:not-allowed}
-.topbar{background:linear-gradient(125deg,#064f4a,#08786f);color:#fff;padding:25px 16px 28px}
-.wrap{width:min(100% - 28px,980px);margin-inline:auto}
-.brandline{display:flex;align-items:center;gap:12px}
-.logo{width:44px;height:44px;border-radius:14px;background:#ffffff20;display:grid;place-items:center;font-size:25px}
-h1{font-size:clamp(25px,5vw,32px);line-height:1.15;margin:0;letter-spacing:-.6px}
-.topbar p{margin:7px 0 0;color:#d8efeb}
-main{padding:22px 0 40px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(16px,3vw,22px);margin-bottom:16px;box-shadow:var(--shadow)}
-.cardhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
-h2{font-size:19px;line-height:1.3;margin:0}
-h3{font-size:14px;line-height:1.35;margin:0 0 8px;color:var(--brand-dark)}
-p{margin:0 0 10px}
-.muted{color:var(--muted);font-size:13px}
-.searchrow{display:flex;gap:9px}
-input,select{width:100%;min-width:0;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);padding:12px 13px;outline:none}
-input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px #08786f18}
-.primary,.secondary,.iconbtn{border:0;border-radius:12px;font-weight:700;padding:12px 16px}
-.primary{background:var(--brand);color:#fff}
-.primary:hover{background:var(--brand-dark)}
-.secondary{background:var(--brand-soft);color:var(--brand-dark)}
-.iconbtn{background:#eef4f2;color:var(--brand-dark);padding:11px 13px;min-width:46px}
-.searchrow input{flex:1}
-.search-actions{display:flex;gap:8px}
-.voicebar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 10px;background:#f0f5f3;color:#49645f;font-size:12px}
-.status{margin-top:12px}
-.notice,.error{padding:12px 14px;border-radius:12px;font-size:13px}
-.notice{background:var(--brand-soft);color:#24564f}
-.error{background:var(--danger);color:var(--danger-ink)}
-.result-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
-.drugname{font-size:23px;font-weight:800;letter-spacing:-.4px;margin:0}
-.meta{color:var(--muted);font-size:13px;margin-top:4px}
-.result-tools{display:flex;flex-wrap:wrap;gap:8px}
-.sectiongrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:17px}
-.section{border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0;background:#fff}
-.section p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
-.missing{color:#8a7772;font-style:italic}
-.sourcebar{border-top:1px solid var(--line);margin-top:17px;padding-top:13px}
-.sourcebar a{color:var(--brand-dark);font-weight:650;text-decoration:underline;overflow-wrap:anywhere}
-.disclaimer{margin-top:12px;background:#f1f6f4;border-radius:12px;padding:12px;color:#4b625d;font-size:12px}
-.calcgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
-label{display:block;font-size:13px;font-weight:650;color:#39534e}
-label input,label select{display:block;margin-top:6px;font-weight:400}
-.calcresult{margin-top:14px;padding:14px;border-radius:13px;background:var(--brand-soft);display:none}
-.calcresult strong{font-size:22px;color:var(--brand-dark)}
-.calcresult p{margin:4px 0 0}
-.calcfoot{margin-top:12px}
-.footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 10px 28px}
-.hidden{display:none!important}
-button:focus-visible{outline:3px solid #82c9be;outline-offset:2px}
-@media(max-width:650px){
- .searchrow{flex-direction:column}.search-actions button{flex:1}
- .sectiongrid{grid-template-columns:1fr}.calcgrid{grid-template-columns:1fr}
- .result-tools{width:100%}.result-tools button{flex:1}
-}
+:root{--bg:#f3f7f6;--card:#fff;--ink:#13282b;--accent:#0b6e69;--line:#c9d9d7;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b1d;--card:#172628;--ink:#e6f1ef;--accent:#4cc2b8;--line:#2d4447}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+h1{color:var(--accent);margin:8px 0}
+input,select,button{font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{background:var(--accent);color:var(--bg);border:0;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row input{flex:1;min-width:140px}
+details{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;margin:8px 0}
+summary{font-weight:600;cursor:pointer}
+details div{white-space:pre-wrap;overflow-wrap:anywhere}
+dt{font-weight:600;color:var(--accent)}dd{margin:0 0 8px}a{color:var(--accent)}
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap">
-    <div class="brandline">
-      <div class="logo" aria-hidden="true">⚕</div>
-      <div>
-        <h1>Pharma AI</h1>
-        <p>Medicine information · Voice assistant · Dose calculator</p>
-      </div>
-    </div>
-  </div>
-</header>
+<main>
+<h1>Pharma AI</h1>
+<form id="f" class="row">
+  <input id="q" placeholder="Misali: metformin, amoxicillin + clavulanate">
+  <button>Nema</button>
+</form>
+<div class="row">
+  <select id="lang"><option value="en-US">English</option><option value="ha-NG">Hausa (idan an goya baya)</option></select>
+  <button id="mic" type="button">Yi magana</button>
+  <button id="say" type="button">Karanta</button>
+  <button id="stop" type="button">Tsaya</button>
+</div>
+<p id="status" role="status"></p>
+<div id="out"></div>
 
-<main class="wrap">
-  <section class="card" aria-labelledby="searchTitle">
-    <div class="cardhead">
-      <div>
-        <h2 id="searchTitle">Medicine information</h2>
-        <p class="muted">Search by generic name, brand name or combination ingredients.</p>
-      </div>
-      <span class="pill">Reference tool</span>
-    </div>
-    <form id="searchForm" class="searchrow">
-      <input id="drugName" type="search" placeholder="e.g. paracetamol, Augmentin, amoxicillin clavulanate" autocomplete="off" required maxlength="100" aria-label="Medicine name">
-      <div class="search-actions">
-        <button class="iconbtn" id="micButton" type="button" aria-label="Search by voice" title="Search by voice">🎙️</button>
-        <button class="primary" id="searchButton" type="submit">Search</button>
-      </div>
-    </form>
-    <div class="voicebar">
-      <span class="pill" id="voiceStatus">Voice search ready where supported</span>
-      <label class="pill" for="voiceLanguage">Voice language
-        <select id="voiceLanguage" style="width:auto;border:0;background:transparent;padding:0 2px;color:inherit">
-          <option value="en-US">English</option>
-          <option value="ha-NG">Hausa</option>
-        </select>
-      </label>
-    </div>
-    <p class="muted" style="margin-top:10px">Voice features depend on browser, device and installed language support. If microphone search is unavailable, type the medicine name.</p>
-    <div id="status" class="status" aria-live="polite"></div>
-  </section>
-
-  <div id="resultArea" aria-live="polite"></div>
-
-  <section class="card" aria-labelledby="calcTitle">
-    <div class="cardhead">
-      <div>
-        <h2 id="calcTitle">Separate dosage calculator</h2>
-        <p class="muted">Calculates a volume from a dose that has already been prescribed or verified.</p>
-      </div>
-      <span class="pill">Calculation only</span>
-    </div>
-    <div class="calcgrid">
-      <label>Patient weight (kg)
-        <input id="weight" type="number" min="0.01" step="any" inputmode="decimal" placeholder="e.g. 18">
-      </label>
-      <label>Verified dose (mg/kg per dose)
-        <input id="dose" type="number" min="0.001" step="any" inputmode="decimal" placeholder="e.g. 10">
-      </label>
-      <label>Liquid concentration (mg/mL)
-        <input id="strength" type="number" min="0.001" step="any" inputmode="decimal" placeholder="e.g. 24">
-      </label>
-    </div>
-    <button class="primary" type="button" id="calculate" style="margin-top:14px">Calculate dose volume</button>
-    <div id="calcResult" class="calcresult" aria-live="polite"></div>
-    <p class="muted calcfoot">Formula: weight × verified mg/kg dose = mg per dose; then mg per dose ÷ mg/mL = mL per dose. This does not determine whether the dose is clinically appropriate. Check maximum dose, interval, age limits, route and formulation independently.</p>
-  </section>
-
-  <footer class="footer">Educational reference only. Verify the exact product, strength, route and current local guideline before clinical use. This tool does not replace a pharmacist or prescriber.</footer>
+<details>
+  <summary>Dosage calculator</summary>
+  <form id="calc">
+    <div class="row"><input id="wt" type="number" step="any" placeholder="Nauyi (kg)" required><input id="mgkg" type="number" step="any" placeholder="Verified mg/kg a kowane dose" required></div>
+    <div class="row"><input id="cmg" type="number" step="any" placeholder="Concentration: mg" required><input id="cml" type="number" step="any" placeholder="a cikin mL" required></div>
+    <div class="row"><input id="max" type="number" step="any" placeholder="Max mg a kowane dose (idan akwai)"><button>Lissafa</button></div>
+  </form>
+  <p id="res"></p>
+</details>
+<p><small>Don karatu da taimako ne kawai. Bayanan daga FDA (Amurka) suke. Kafin bayar da magani, tabbatar da BNF/EMDEX da pharmacist ko likita.</small></p>
 </main>
-
 <script>
-"use strict";
 const $ = id => document.getElementById(id);
-const fields = [
-  ["Indications","indications"],
-  ["Contraindications","contraindications"],
-  ["Adult dosage","adultDose"],
-  ["Child / paediatric dosage","childDose"],
-  ["Side effects","sideEffects"],
-  ["Mechanism of action","mechanism"],
-  ["Drug class / classification","drugClass"],
-  ["Strength and dosage form","strength"],
-  ["Warnings and precautions","warnings"],
-  ["Drug interactions","interactions"]
-];
-let latestMedicine = null;
-let recognition = null;
-let listening = false;
+const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+let summary = '';
 
-function escapeHTML(value){
-  return String(value ?? "").replace(/[&<>"']/g, ch => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-  }[ch]));
-}
-function setStatus(message, type="notice"){
-  $("status").innerHTML = message ? `<div class="${type}">${escapeHTML(message)}</div>` : "";
-}
-function stopSpeech(){
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-}
-function getSpeechText(data){
-  const s = data.sections || {};
-  const parts = [
-    `Medicine: ${data.genericName || data.requestedName || ""}.`,
-    ...fields.map(([title,key]) => s[key] ? `${title}: ${s[key]}.` : "")
-  ].filter(Boolean);
-  return parts.join("\n\n");
-}
-function speakMedicine(data){
-  if (!("speechSynthesis" in window)){
-    setStatus("Text-to-speech is not supported in this browser.", "error");
-    return;
-  }
-  stopSpeech();
-  const text = getSpeechText(data);
-  if (!text.trim()) return;
-  const lang = $("voiceLanguage").value;
-  const chunks = text.match(/[\s\S]{1,1800}(?:\s|$)/g) || [text];
-  let index = 0;
-  function speakNext(){
-    if (index >= chunks.length) return;
-    const utterance = new SpeechSynthesisUtterance(chunks[index++]);
-    utterance.lang = lang;
-    utterance.rate = 0.92;
-    utterance.onend = speakNext;
-    utterance.onerror = () => setStatus("Voice playback could not complete. Your browser may not have a suitable voice installed.", "error");
-    window.speechSynthesis.speak(utterance);
-  }
-  speakNext();
-}
-function renderMedicine(data){
-  latestMedicine = data;
-  const sections = data.sections || {};
-  let html = `<article class="card">
-    <div class="result-head">
-      <div>
-        <h2 class="drugname">${escapeHTML(data.genericName || data.requestedName || "Medicine")}</h2>
-        <div class="meta">Searched: ${escapeHTML(data.requestedName || "")}${data.brandName ? ` · Source-listed brand: ${escapeHTML(data.brandName)}` : ""}</div>
-        ${data.label && data.label.title ? `<div class="meta">Selected label: ${escapeHTML(data.label.title)}${data.label.publishedDate ? ` · Published: ${escapeHTML(data.label.publishedDate)}` : ""}</div>` : ""}
-      </div>
-      <div class="result-tools">
-        <button class="secondary" type="button" id="speakButton">🔊 Read aloud</button>
-        <button class="iconbtn" type="button" id="stopButton" title="Stop voice" aria-label="Stop voice">■</button>
-      </div>
-    </div>
-    <div class="sectiongrid">`;
-  for (const [title,key] of fields){
-    const value = sections[key];
-    html += `<section class="section"><h3>${escapeHTML(title)}</h3><p>${value ? escapeHTML(value) : '<span class="missing">No verified information was returned by the selected source for this section.</span>'}</p></section>`;
-  }
-  html += `</div><div class="sourcebar"><p class="muted"><strong>Sources:</strong> ${escapeHTML((data.sources || []).join("; ") || "No source metadata returned.")}</p>`;
-  if (data.label && data.label.url){
-    html += `<p><a href="${escapeHTML(data.label.url)}" target="_blank" rel="noopener noreferrer">Open selected DailyMed label ↗</a></p>`;
-  }
-  html += `</div><div class="disclaimer">${escapeHTML(data.disclaimer || "Reference information only. Verify the exact product and current local guidance before clinical use.")}</div></article>`;
-  $("resultArea").innerHTML = html;
-  $("speakButton").addEventListener("click", () => speakMedicine(data));
-  $("stopButton").addEventListener("click", stopSpeech);
-}
-async function searchMedicine(name){
-  const query = String(name || "").trim();
-  if (!query) return;
-  stopSpeech();
-  $("searchButton").disabled = true;
-  $("micButton").disabled = true;
-  $("searchButton").textContent = "Searching…";
-  $("resultArea").innerHTML = "";
-  setStatus("Searching available medicine references…");
-  try{
-    const response = await fetch("/api/medicine?q=" + encodeURIComponent(query), {
-      method:"GET", headers:{"Accept":"application/json"}, cache:"no-store"
-    });
-    const raw = await response.text();
-    let data;
-    try{ data = JSON.parse(raw); }
-    catch(_){ throw new Error("The server returned an unreadable response. Check the Vercel deployment and API route."); }
-    if (!response.ok) throw new Error(data.error || `Search failed (${response.status}).`);
-    renderMedicine(data);
-    setStatus("");
-  }catch(error){
-    setStatus(error.message || "Medicine search failed. Please try again.", "error");
-  }finally{
-    $("searchButton").disabled = false;
-    $("micButton").disabled = false;
-    $("searchButton").textContent = "Search";
-  }
-}
-$("searchForm").addEventListener("submit", event => {
-  event.preventDefault();
-  searchMedicine($("drugName").value);
-});
-
-function setupVoiceSearch(){
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition){
-    $("micButton").disabled = true;
-    $("voiceStatus").textContent = "Voice search is not supported in this browser";
-    return;
-  }
-  recognition = new SpeechRecognition();
-  recognition.continuous = false;
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-  recognition.onstart = () => {
-    listening = true;
-    $("micButton").textContent = "⏺";
-    $("voiceStatus").textContent = "Listening… say a medicine name";
-    setStatus("Listening for medicine name…");
-  };
-  recognition.onresult = event => {
-    const transcript = event.results && event.results[0] && event.results[0][0]
-      ? event.results[0][0].transcript.trim() : "";
-    if (transcript){
-      $("drugName").value = transcript;
-      setStatus(`Heard: ${transcript}`);
-      searchMedicine(transcript);
-    }else{
-      setStatus("No medicine name was detected. Please try again.", "error");
+async function search(name) {
+  $('out').replaceChildren(); summary = '';
+  $('status').textContent = 'Ana nema…';
+  try {
+    const r = await fetch('/api/medicine?name=' + encodeURIComponent(name));
+    const d = await r.json();
+    if (!r.ok) {
+      $('status').textContent = d.error;
+      (d.suggestions || []).forEach(s => { const b = el('button', s); b.onclick = () => { $('q').value = s; search(s); }; $('out').append(b, ' '); });
+      return;
     }
-  };
-  recognition.onerror = event => {
-    const message = event.error === "not-allowed" ? "Microphone permission was denied. Allow microphone access in your browser settings." :
-      event.error === "no-speech" ? "No speech detected. Tap the microphone and try again." :
-      "Voice search failed. You can type the medicine name instead.";
-    setStatus(message, "error");
-  };
-  recognition.onend = () => {
-    listening = false;
-    $("micButton").textContent = "🎙️";
-    $("voiceStatus").textContent = "Voice search ready where supported";
-  };
-  $("micButton").addEventListener("click", () => {
-    if (!recognition) return;
-    if (listening){ recognition.stop(); return; }
-    stopSpeech();
-    recognition.lang = $("voiceLanguage").value;
-    try{ recognition.start(); }
-    catch(_){ setStatus("Microphone is busy. Wait a moment and try again.", "error"); }
-  });
+    $('status').textContent = '';
+    const dl = el('dl');
+    for (const [k, v] of Object.entries(d.facts)) dl.append(el('dt', k), el('dd', v || 'Babu a source'));
+    $('out').append(el('h2', d.title), dl);
+    for (const [k, v] of Object.entries(d.sections)) {
+      const box = el('details');
+      const missing = k.endsWith('dose') ? 'Label bai ware shi daban ba. Duba "Full dosage section".' : 'Babu a wannan label.';
+      box.append(el('summary', k), el('div', v || missing));
+      box.open = k.endsWith('dose') && !!v;
+      $('out').append(box);
+    }
+    d.sources.forEach(s => { const a = el('a', s.name); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; $('out').append(a, el('br')); });
+    $('out').append(el('small', 'Label date: ' + (d.updated || '?')));
+    summary = `${d.title}. Drug class: ${d.facts['Drug class'] || 'not available'}. Strength: ${d.facts['Strength'] || 'not available'}. ${d.sections['Indications'].slice(0, 500)}`;
+  } catch { $('status').textContent = 'An samu matsalar network ko server.'; }
 }
-$("calculate").addEventListener("click", () => {
-  const weightText = $("weight").value;
-  const doseText = $("dose").value;
-  const strengthText = $("strength").value;
-  const weight = Number(weightText), dose = Number(doseText), strength = Number(strengthText);
-  const out = $("calcResult");
-  if (!weightText || !doseText || !strengthText || !Number.isFinite(weight) ||
-      !Number.isFinite(dose) || !Number.isFinite(strength) ||
-      weight <= 0 || dose <= 0 || strength <= 0){
-    out.style.display = "block";
-    out.innerHTML = '<div class="error">Enter positive, valid values in all three fields.</div>';
-    return;
-  }
-  const mg = weight * dose;
-  const ml = mg / strength;
-  if (!Number.isFinite(mg) || !Number.isFinite(ml)){
-    out.style.display = "block";
-    out.textContent = "The values are outside the supported calculation range.";
-    return;
-  }
-  out.style.display = "block";
-  out.innerHTML = `<strong>${mg.toFixed(2)} mg per dose</strong><p>Liquid volume: <b>${ml.toFixed(2)} mL per dose</b></p><p class="muted">This is arithmetic only, not confirmation that the prescribed dose is safe or appropriate.</p>`;
-});
-setupVoiceSearch();
+$('f').onsubmit = e => { e.preventDefault(); search($('q').value); };
+
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+$('mic').onclick = () => {
+  if (!Rec) return $('status').textContent = 'Browser ɗinka bai goyi bayan voice search ba. Gwada Chrome.';
+  const r = new Rec(); r.lang = $('lang').value;
+  r.onresult = e => { $('q').value = e.results[0][0].transcript.replace(/[.?!]$/, ''); $('status').textContent = 'Duba sunan, sai ka danna Nema.'; };
+  r.onerror = () => $('status').textContent = 'Ba a ji muryar ba.';
+  r.start();
+};
+// Bayanan label da Turanci suke, don haka ana karanta su da Turanci
+$('say').onclick = () => { if (!summary) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(summary); u.lang = 'en-US'; speechSynthesis.speak(u); };
+$('stop').onclick = () => speechSynthesis.cancel();
+
+$('calc').onsubmit = e => {
+  e.preventDefault();
+  const [wt, mgkg, cmg, cml, max] = ['wt', 'mgkg', 'cmg', 'cml', 'max'].map(i => Number($(i).value));
+  if (![wt, mgkg, cmg, cml].every(n => n > 0)) return $('res').textContent = 'Duk lambobin dole su fi sifili.';
+  let mg = wt * mgkg, note = '';
+  if (max > 0 && mg > max) { note = ` (an rage daga ${+mg.toFixed(2)} mg zuwa max)`; mg = max; }
+  $('res').textContent = `Dose: ${+mg.toFixed(2)} mg${note} = ${+(mg / cmg * cml).toFixed(2)} mL a kowane dose.`;
+};
 </script>
 </body>
 </html>
