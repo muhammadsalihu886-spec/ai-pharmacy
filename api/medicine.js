@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
     let q = String(req.query.name || '').trim().toLowerCase().slice(0, 100);
     const wantsER = /\b(er|xr|extended.release)\b/.test(q);
     q = q.replace(/\b(er|xr|extended.release)\b|\b\d+(\.\d+)?\s?(mg|g|ml|mcg)\b|\b(tablets?|capsules?|syrup|suspension|injection)\b/g, '').trim();
-    if (!q) return res.status(400).json({ error: 'Rubuta sunan magani.' });
+    if (!q) return res.status(400).json({ error: 'Enter a medicine name.' });
 
     const found = [];
     for (const part of q.split(/\s*(?:\+|\/|&|\band\b)\s*/).filter(Boolean)) {
@@ -58,7 +58,7 @@ module.exports = async function handler(req, res) {
       const ins = await resolve(name);
       if (!ins) {
         const sug = await get(`${RX}/spellingsuggestions.json?name=${encodeURIComponent(name)}`);
-        return res.status(404).json({ error: `Ba a gane "${part}" ba.`, suggestions: sug?.suggestionGroup?.suggestionList?.suggestion?.slice(0, 5) || [] });
+        return res.status(404).json({ error: `"${part}" was not recognised.`, suggestions: sug?.suggestionGroup?.suggestionList?.suggestion?.slice(0, 5) || [] });
       }
       found.push(...ins);
     }
@@ -68,7 +68,7 @@ module.exports = async function handler(req, res) {
     const data = await get(`${FDA}/label.json?search=${encodeURIComponent(search)}&limit=200`);
     // Ainihin gyaran: ingredients dole su yi daidai, ba ƙari ba ragi
     const matches = (data?.results || []).filter(l => key(labelIngredients(l)) === wanted);
-    if (!matches.length) return res.status(404).json({ error: `Babu FDA label da ya dace daidai da: ${wanted}. (Wasu magungunan da ake sayarwa a Najeriya ba su cikin FDA.)` });
+    if (!matches.length) return res.status(404).json({ error: `No FDA label exactly matches: ${wanted}. (Some medicines sold in Nigeria are not in FDA data.)` });
     const label = matches.sort((a, b) => score(b, wantsER) - score(a, wantsER))[0];
     const o = label.openfda || {};
 
@@ -122,6 +122,6 @@ module.exports = async function handler(req, res) {
       updated: label.effective_time
     });
   } catch (e) {
-    res.status(502).json({ error: 'An kasa samun bayanai daga source. A sake gwadawa.', detail: e.message });
+    res.status(502).json({ error: 'Could not get data from the source. Please try again.', detail: e.message });
   }
 };
