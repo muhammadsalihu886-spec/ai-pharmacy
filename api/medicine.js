@@ -65,24 +65,50 @@ async function fetchJson(url) {
   return response.json();
 }
 
+const SYNONYMS = {
+  paracetamol: "acetaminophen",
+  acetaminophen: "acetaminophen",
+  salbutamol: "albuterol",
+  albuterol: "albuterol",
+  adrenaline: "epinephrine",
+  epinephrine: "epinephrine",
+  noradrenaline: "norepinephrine",
+  frusemide: "furosemide",
+  furosemide: "furosemide",
+  lignocaine: "lidocaine",
+  lidocaine: "lidocaine",
+  hyoscine: "scopolamine",
+  "co-trimoxazole": "sulfamethoxazole",
+  cotrimoxazole: "sulfamethoxazole",
+  omeprazole: "omeprazole",
+  esomeprazole: "esomeprazole",
+  metformin: "metformin",
+  amoxicillin: "amoxicillin",
+  augmentin: "amoxicillin clavulanate"
+};
+
 async function searchFDA(name) {
-  const safe = name.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const normalized = name.toLowerCase().trim();
+  const candidates = [...new Set([normalized, SYNONYMS[normalized]].filter(Boolean))];
   const fields = ["openfda.generic_name", "openfda.brand_name", "openfda.substance_name"];
-  for (const field of fields) {
-    const url = `${FDA_URL}?search=${encodeURIComponent(`${field}:"${safe}"`)}&limit=5`;
+
+  for (const candidate of candidates) {
+    const safe = candidate.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    for (const field of fields) {
+      const url = `${FDA_URL}?search=${encodeURIComponent(`${field}:"${safe}"`)}&limit=5`;
+      try {
+        const data = await fetchJson(url);
+        if (data.results && data.results.length) return data.results;
+      } catch (_) {}
+    }
+    // Broader generic-name match as a fallback.
+    const broad = `${FDA_URL}?search=${encodeURIComponent(`openfda.generic_name:${safe}`)}&limit=5`;
     try {
-      const data = await fetchJson(url);
+      const data = await fetchJson(broad);
       if (data.results && data.results.length) return data.results;
     } catch (_) {}
   }
-  // A broader search helps with multi-word names and common spelling variations.
-  const broad = `${FDA_URL}?search=${encodeURIComponent(`openfda.generic_name:${safe}`)}&limit=5`;
-  try {
-    const data = await fetchJson(broad);
-    return data.results || [];
-  } catch (_) {
-    return [];
-  }
+  return [];
 }
 
 async function getDrugClass(name) {
