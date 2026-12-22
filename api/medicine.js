@@ -40,7 +40,7 @@ function score(l, wantsER) {
 
 // Raba dosage section bisa subsections (2.1, 2.2 ...)
 function dosing(text) {
-  const parts = text.split(/(?=\b2\.\d{1,2}\s+[A-Z])/).filter(p => p.length > 40);
+  const parts = text.split(/(?=\b2\.\d{1,2}\s+[A-Z])/).filter(p => /^2\.\d/.test(p) && p.length > 40);
   const pick = re => parts.filter(p => re.test(p.slice(0, 120)));
   return { adult: pick(/adult/i).join('\n\n'), child: pick(/pa?ediatric|children/i).join('\n\n') };
 }
