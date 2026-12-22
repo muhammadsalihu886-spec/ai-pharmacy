@@ -3,6 +3,12 @@ const FDA_URL = "https://api.fda.gov/drug/label.json";
 const RX_URL = "https://rxnav.nlm.nih.gov/REST";
 const DM_URL = "https://dailymed.nlm.nih.gov/dailymed/services/v2";
 
+const KEYS = [
+  "indications", "contraindications", "adultDose", "childDose",
+  "sideEffects", "mechanismOfAction", "drugClass",
+  "warnings", "interactions"
+];
+
 const FIELD_MAP = {
   indications: ["indications_and_usage", "purpose"],
   contraindications: ["contraindications"],
@@ -14,61 +20,50 @@ const FIELD_MAP = {
   interactions: ["drug_interactions"]
 };
 
-const clean = v =>
-  Array.isArray(v)
-    ? v.map(clean).filter(Boolean).join("\n\n")
-    : v == null
-      ? ""
-      : String(v).replace(/\s+/g, " ").trim();
+const clean = value => {
+  if (Array.isArray(value)) {
+    return value.map(clean).filter(Boolean).join("\n\n");
+  }
+  if (value == null) return "";
+  return String(value).replace(/\s+/g, " ").trim();
+};
 
-const norm = v =>
-  clean(v).toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+const norm = value => clean(value)
+  .toLowerCase()
+  .normalize("NFKD")
+  .replace(/[^a-z0-9]+/g, " ")
+  .trim();
 
-const uniq = a => [...new Set(a.filter(Boolean))];
+const uniq = values => [...new Set(values.filter(Boolean))];
 
-async function getJSON(url, ms = 12000) {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), ms);
+async function request(url, type = "json", ms = 14000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
 
   try {
-    const r = await fetch(url, {
-      signal: c.signal,
-      headers: { Accept: "application/json" }
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        Accept: type === "xml"
+          ? "application/xml,text/xml"
+          : "application/json"
+      }
     });
 
-    if (!r.ok) return null;
-    return await r.json();
+    if (!response.ok) return null;
+
+    return type === "xml"
+      ? await response.text()
+      : await response.json();
   } catch (_) {
     return null;
   } finally {
-    clearTimeout(t);
+    clearTimeout(timer);
   }
 }
 
-async function getText(url, ms = 16000) {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), ms);
-
-  try {
-    const r = await fetch(url, {
-      signal: c.signal,
-      headers: { Accept: "application/xml,text/xml" }
-    });
-
-    if (!r.ok) return "";
-    return await r.text();
-  } catch (_) {
-    return "";
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-function decode(s) {
-  return String(s || "")
+function decodeXML(value) {
+  return String(value || "")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
@@ -82,9 +77,9 @@ function decode(s) {
     );
 }
 
-function xmlToText(s) {
-  return decode(
-    String(s || "")
+function xmlText(value) {
+  return decodeXML(
+    String(value || "")
       .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<\/(p|paragraph|item|list|title|td|th)>/gi, "\n")
       .replace(/<[^>]*>/g, " ")
@@ -94,42 +89,47 @@ function xmlToText(s) {
     .trim();
 }
 
-// Reads parent and nested SPL sections.
 function parseSections(xml) {
-  const out = [];
-  const re = /<section\b[^>]*>|<\/section\s*>/gi;
+  const result = [];
+  const tagPattern = /<section\b[^>]*>|<\/section\s*>/gi;
   const stack = [];
-  let m;
+  let match;
 
-  while ((m = re.exec(xml || ""))) {
-    if (/^<section\b/i.test(m[0])) {
-      stack.push(m.index);
-    } else if (stack.length) {
-      const start = stack.pop();
-      const block = xml.slice(start, re.lastIndex);
+  while ((match = tagPattern.exec(xml || ""))) {
+    if (/^<section\b/i.test(match[0])) {
+      stack.push(match.index);
+      continue;
+    }
 
-      const tm = block.match(
-        /<title\b[^>]*>([\s\S]*?)<\/title>/i
-      );
+    if (!stack.length) continue;
 
-      const heading = tm ? xmlToText(tm[1]) : "";
-      const body = xmlToText(
-        block.replace(
-          /<title\b[^>]*>[\s\S]*?<\/title>/i,
-          " "
-        )
-      );
+    const start = stack.pop();
+    const block = xml.slice(start, tagPattern.lastIndex);
 
-      if (heading || body) {
-        out.push({
-          heading: norm(heading),
-          text: body
-        });
-      }
+    const titleMatch = block.match(
+      /<title\b[^>]*>([\s\S]*?)<\/title>/i
+    );
+
+    const heading = titleMatch
+      ? xmlText(titleMatch[1])
+      : "";
+
+    const body = xmlText(
+      block.replace(
+        /<title\b[^>]*>[\s\S]*?<\/title>/i,
+        " "
+      )
+    );
+
+    if (heading || body) {
+      result.push({
+        heading: norm(heading),
+        text: body
+      });
     }
   }
 
-  return out;
+  return result;
 }
 
 const SECTION_PATTERNS = {
@@ -163,159 +163,188 @@ const SECTION_PATTERNS = {
 
 function sectionsFromXML(xml) {
   const blocks = parseSections(xml);
-  const result = {};
+  const output = {};
 
   for (const [key, patterns] of Object.entries(SECTION_PATTERNS)) {
-    const matches = blocks.filter(b =>
-      patterns.some(p => p.test(b.heading))
+    const matches = blocks.filter(block =>
+      patterns.some(pattern => pattern.test(block.heading))
     );
 
-    result[key] = uniq(
-      matches.map(b => b.text).filter(Boolean)
+    output[key] = uniq(
+      matches.map(block => block.text).filter(Boolean)
     ).join("\n\n");
   }
 
-  return result;
+  return output;
 }
 
 function extractFDA(record) {
   if (!record) return null;
 
-  const of = record.openfda || {};
+  const source = record.openfda || {};
   const sections = {};
 
   for (const [key, fields] of Object.entries(FIELD_MAP)) {
     sections[key] = uniq(
-      fields.flatMap(f =>
-        Array.isArray(record[f])
-          ? record[f]
-          : record[f]
-            ? [record[f]]
-            : []
-      ).map(clean)
+      fields.flatMap(field => {
+        const value = record[field];
+        return Array.isArray(value)
+          ? value
+          : value ? [value] : [];
+      }).map(clean)
     ).join("\n\n");
   }
 
-  const classes = uniq([
-    ...(of.pharm_class_epc || []),
-    ...(of.pharm_class_cs || []),
-    ...(of.pharm_class_pe || [])
-  ]);
-
-  sections.drugClass = classes.join("; ");
+  sections.drugClass = uniq([
+    ...(source.pharm_class_epc || []),
+    ...(source.pharm_class_cs || []),
+    ...(source.pharm_class_pe || [])
+  ]).join("; ");
 
   if (
     !sections.mechanismOfAction &&
-    of.pharm_class_moa &&
-    of.pharm_class_moa.length
+    Array.isArray(source.pharm_class_moa) &&
+    source.pharm_class_moa.length
   ) {
     sections.mechanismOfAction =
       "FDA pharmacologic mechanism class: " +
-      of.pharm_class_moa.join("; ") +
-      ". This is a class descriptor, not necessarily a complete molecular mechanism.";
+      source.pharm_class_moa.join("; ") +
+      ". This is a class descriptor, not a complete molecular mechanism.";
   }
 
   return {
     sections,
-    genericName: clean(of.generic_name),
-    brandName: clean(of.brand_name),
-    dosageForm: clean(of.dosage_form),
-    route: clean(of.route),
-    manufacturer: clean(of.manufacturer_name),
-    rxcui: clean(of.rxcui),
-    effectiveDate: clean(record.effective_time),
-    setId: clean(record.set_id)
+    genericName: clean(source.generic_name),
+    brandName: clean(source.brand_name),
+    dosageForm: clean(source.dosage_form),
+    route: clean(source.route),
+    manufacturer: clean(source.manufacturer_name),
+    setId: clean(record.set_id),
+    effectiveDate: clean(record.effective_time)
   };
 }
 
-// Search ingredient names, brands and combination medicines.
 async function rxNormSearch(name) {
   const encoded = encodeURIComponent(name);
 
-  const [direct, approx] = await Promise.all([
-    getJSON(`${RX_URL}/drugs.json?name=${encoded}&expand=psn`),
-    getJSON(
+  const [direct, approximate] = await Promise.all([
+    request(`${RX_URL}/drugs.json?name=${encoded}&expand=psn`),
+    request(
       `${RX_URL}/approximateTerm.json?term=${encoded}&maxEntries=12`
     )
   ]);
 
-  const props = [];
   const groups =
-    direct &&
-    direct.drugGroup &&
-    direct.drugGroup.conceptGroup || [];
+    direct?.drugGroup?.conceptGroup || [];
 
-  for (const g of groups) {
-    for (const p of g.conceptProperties || []) {
-      props.push(p);
+  const properties = [];
+
+  for (const group of groups) {
+    for (const item of group.conceptProperties || []) {
+      properties.push(item);
     }
   }
 
-  const approxItems =
-    approx &&
-    approx.approximateGroup &&
-    approx.approximateGroup.candidate || [];
+  const approximateItems =
+    approximate?.approximateGroup?.candidate || [];
 
-  const rxcuis = uniq([
-    ...props.map(p => p.rxcui),
-    ...approxItems.map(x => x.rxcui)
+  const ids = uniq([
+    ...properties.map(item => item.rxcui),
+    ...approximateItems.map(item => item.rxcui)
   ]).slice(0, 12);
 
-  return { props, rxcuis };
+  return { properties, ids };
 }
 
-// Find product labels through their RxNorm identifiers.
 async function dailyMedByRxcui(rxcui) {
-  const data = await getJSON(
+  const result = await request(
     `${DM_URL}/spls.json?rxcui=${encodeURIComponent(rxcui)}&pagesize=20&page=1`
   );
 
-  return (data && data.data) || [];
+  return result?.data || [];
 }
 
-async function dailyMedCandidates(rxcuis) {
-  const all = await Promise.all(
-    rxcuis.slice(0, 8).map(dailyMedByRxcui)
+async function getDailyMedCandidates(ids) {
+  const groups = await Promise.all(
+    ids.slice(0, 8).map(dailyMedByRxcui)
   );
 
   const seen = new Set();
 
-  return all.flat().filter(x => {
-    const id = x.setid || x.set_id;
+  return groups.flat().filter(item => {
+    const id = item.setid || item.set_id;
 
     if (!id || seen.has(id)) return false;
 
     seen.add(id);
     return true;
-  }).slice(0, 12);
+  });
 }
 
-function quoteTerm(s) {
-  return String(s)
-    .replace(/\\/g, " ")
-    .replace(/"/g, " ")
-    .trim();
+function isCombination(text) {
+  const value = norm(text);
+
+  return (
+    value.includes(" / ") ||
+    /\bwith\b/.test(value) ||
+    /\band\b/.test(value) ||
+    /\+\s*\d/.test(text || "") ||
+    /\d+\s*\/\s*\d+/.test(text || "")
+  );
 }
 
-async function fdaSearch(query, rxcuis) {
-  const terms = [];
+function labelScore(label, query) {
+  const title = clean(label.title || label.name);
+  const titleNorm = norm(title);
+  const queryNorm = norm(query);
 
-  for (const id of rxcuis.slice(0, 4)) {
-    terms.push(`openfda.rxcui:"${quoteTerm(id)}"`);
+  let score = 0;
+
+  if (titleNorm === queryNorm) score += 100;
+  if (titleNorm.startsWith(queryNorm + " ")) score += 80;
+  if (titleNorm.includes(queryNorm)) score += 45;
+
+  if (isCombination(title)) score -= 100;
+
+  if (/tablet|capsule|oral|suspension|solution/i.test(title)) {
+    score += 5;
   }
 
-  const q = quoteTerm(query);
+  return score;
+}
 
-  terms.push(
-    `openfda.generic_name:"${q}"`,
-    `openfda.brand_name:"${q}"`,
-    `active_ingredient:"${q}"`
+async function loadLabel(label) {
+  const setid = label.setid || label.set_id;
+  if (!setid) return null;
+
+  const xml = await request(
+    `${DM_URL}/spls/${encodeURIComponent(setid)}.xml`,
+    "xml",
+    18000
   );
+
+  if (!xml) return null;
+
+  return {
+    label,
+    setid,
+    sections: sectionsFromXML(xml)
+  };
+}
+
+async function fdaSearch(query) {
+  const encoded = quoteTerm(query);
+
+  const terms = [
+    `openfda.generic_name:"${encoded}"`,
+    `openfda.brand_name:"${encoded}"`,
+    `active_ingredient:"${encoded}"`
+  ];
 
   const results = await Promise.all(
     terms.map(term =>
-      getJSON(
-        `${FDA_URL}?search=${encodeURIComponent(term)}&limit=20`
+      request(
+        `${FDA_URL}?search=${encodeURIComponent(term)}&limit=30`
       )
     )
   );
@@ -324,102 +353,168 @@ async function fdaSearch(query, rxcuis) {
   const seen = new Set();
 
   for (const result of results) {
-    for (const r of (result && result.results) || []) {
-      const id = r.set_id ||
-        JSON.stringify(r.openfda || {});
+    for (const record of result?.results || []) {
+      const id = record.set_id ||
+        JSON.stringify(record.openfda || {});
 
       if (!seen.has(id)) {
         seen.add(id);
-        records.push(r);
+        records.push(record);
       }
     }
   }
 
-  const qn = norm(query);
-
-  const score = r => {
-    const of = r.openfda || {};
-    const generics = (of.generic_name || []).map(norm);
-    const brands = (of.brand_name || []).map(norm);
-    const rx = (of.rxcui || []).map(String);
-
-    let n = 0;
-
-    if (generics.includes(qn)) n += 100;
-    if (brands.includes(qn)) n += 95;
-
-    if (generics.some(x => x.includes(qn))) n += 35;
-    if (brands.some(x => x.includes(qn))) n += 30;
-
-    if (rxcuis.some(x => rx.includes(String(x)))) {
-      n += 80;
-    }
-
-    return n;
-  };
+  const queryNorm = norm(query);
 
   return records
-    .map(r => ({ r, s: score(r) }))
-    .filter(x => x.s > 0)
-    .sort((a, b) => b.s - a.s)
-    .map(x => x.r)
+    .map(record => {
+      const source = record.openfda || {};
+      const generics = (source.generic_name || []).map(norm);
+      const brands = (source.brand_name || []).map(norm);
+
+      let score = 0;
+
+      if (generics.includes(queryNorm)) score += 120;
+      if (brands.includes(queryNorm)) score += 100;
+
+      if (generics.some(x => x.startsWith(queryNorm + " "))) {
+        score += 50;
+      }
+
+      if (brands.some(x => x.startsWith(queryNorm + " "))) {
+        score += 35;
+      }
+
+      const genericText = generics.join(" ");
+
+      if (isCombination(genericText)) score -= 100;
+
+      return { record, score };
+    })
+    .filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(item => item.record)
     .slice(0, 5);
 }
 
-function merge(a, b) {
-  const out = {};
-
-  const keys = [
-    "indications",
-    "contraindications",
-    "adultDose",
-    "childDose",
-    "sideEffects",
-    "mechanismOfAction",
-    "drugClass",
-    "warnings",
-    "interactions"
-  ];
-
-  for (const k of keys) {
-    out[k] = uniq([
-      clean(a && a[k]),
-      clean(b && b[k])
-    ]).join("\n\n");
-  }
-
-  return out;
+function quoteTerm(value) {
+  return String(value || "")
+    .replace(/\\/g, " ")
+    .replace(/"/g, " ")
+    .trim();
 }
 
-function splitPediatricDose(adultDose) {
-  if (!adultDose) return "";
+async function rxClassSearch(query) {
+  const data = await request(
+    `${RX_URL}/rxclass/class/byDrugName.json?drugName=${encodeURIComponent(query)}`
+  );
+
+  const items =
+    data?.rxclassDrugInfoList?.rxclassDrugInfo || [];
+
+  const classes = items
+    .map(item => item.rxclassMinConceptItem || {})
+    .filter(item => item.className)
+    .map(item => ({
+      name: item.className,
+      type: item.classType || ""
+    }));
+
+  return uniq(
+    classes
+      .filter(item =>
+        ["EPC", "CHEM", "ATC1", "ATC2", "ATC3", "ATC4", "VA", "MOA"]
+          .includes(item.type)
+      )
+      .map(item => item.name)
+  );
+}
+
+function extractForm(text) {
+  const value = clean(text).toLowerCase();
+
+  const forms = [
+    ["extended-release tablet", /extended.?release.*tablet|tablet.*extended.?release/],
+    ["delayed-release tablet", /delayed.?release.*tablet/],
+    ["tablet", /\btablet(s)?\b/],
+    ["capsule", /\bcapsule(s)?\b/],
+    ["oral suspension", /\bsuspension\b/],
+    ["oral solution", /\bsolution\b/],
+    ["syrup", /\bsyrup\b/],
+    ["injection", /\binjection\b|\binjectable\b/],
+    ["cream", /\bcream\b/],
+    ["ointment", /\bointment\b/],
+    ["gel", /\bgel\b/],
+    ["eye drops", /ophthalmic.*solution|eye drops/],
+    ["ear drops", /otic.*solution|ear drops/],
+    ["inhalation", /inhalation|inhaler/],
+    ["powder", /\bpowder\b/]
+  ];
+
+  const found = forms.find(([, pattern]) => pattern.test(value));
+  return found ? found[0] : "";
+}
+
+function extractRoute(text) {
+  const value = clean(text).toLowerCase();
+
+  if (/\boral\b/.test(value)) return "ORAL";
+  if (/intravenous|\biv\b/.test(value)) return "INTRAVENOUS";
+  if (/intramuscular|\bim\b/.test(value)) return "INTRAMUSCULAR";
+  if (/subcutaneous/.test(value)) return "SUBCUTANEOUS";
+  if (/ophthalmic/.test(value)) return "OPHTHALMIC";
+  if (/otic/.test(value)) return "OTIC";
+  if (/topical/.test(value)) return "TOPICAL";
+  if (/inhalation/.test(value)) return "INHALATION";
+  if (/rectal/.test(value)) return "RECTAL";
+  if (/vaginal/.test(value)) return "VAGINAL";
+
+  return "";
+}
+
+function splitPediatricDose(text) {
+  if (!text) return "";
+
+  const patterns = [
+    /(?:pediatric patients?|children|infants|neonates)[\s\S]{0,4500}/gi,
+    /(?:patients aged|patients less than|aged \d+ months)[\s\S]{0,2500}/gi
+  ];
 
   const matches = [];
-  const re =
-    /(?:pediatric(?: patients| use| dosage| dosing)?|children(?: and infants)?|infants|patients under \d+ years)[\s\S]{0,5000}/gi;
 
-  let m;
-
-  while ((m = re.exec(adultDose))) {
-    matches.push(m[0]);
+  for (const pattern of patterns) {
+    let match;
+    while ((match = pattern.exec(text))) {
+      matches.push(match[0]);
+    }
   }
 
   return uniq(matches).join("\n\n");
 }
 
+function mergeSections(primary, secondary) {
+  const output = {};
+
+  for (const key of KEYS) {
+    output[key] = uniq([
+      clean(primary?.[key]),
+      clean(secondary?.[key])
+    ]).join("\n\n");
+  }
+
+  return output;
+}
+
 function send(res, status, body) {
   res.statusCode = status;
-
   res.setHeader(
     "Content-Type",
     "application/json; charset=utf-8"
   );
-
   res.setHeader(
     "Cache-Control",
-    "s-maxage=1800, stale-while-revalidate=86400"
+    "s-maxage=900, stale-while-revalidate=3600"
   );
-
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader(
     "Access-Control-Allow-Methods",
@@ -466,47 +561,35 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const rx = await rxNormSearch(query);
-
-    const [labels, fdaRecords] = await Promise.all([
-      dailyMedCandidates(rx.rxcuis),
-      fdaSearch(query, rx.rxcuis)
+    const [rx, fdaRecords, drugClasses] = await Promise.all([
+      rxNormSearch(query),
+      fdaSearch(query),
+      rxClassSearch(query)
     ]);
 
-    const labelResults = await Promise.all(
-      labels.slice(0, 5).map(async label => {
-        const setid = label.setid || label.set_id;
+    const dailyMedRecords = await getDailyMedCandidates(rx.ids);
 
-        const xml = await getText(
-          `${DM_URL}/spls/${encodeURIComponent(setid)}.xml`
-        );
-
-        if (!xml) return null;
-
-        return {
-          label,
-          sections: sectionsFromXML(xml),
-          setid
-        };
-      })
+    const loaded = await Promise.all(
+      dailyMedRecords.slice(0, 12).map(loadLabel)
     );
 
-    const validLabels = labelResults.filter(Boolean);
+    const validLabels = loaded.filter(Boolean);
 
-    const bestLabel =
-      validLabels.find(x =>
-        Object.values(x.sections).some(Boolean)
-      ) ||
-      validLabels[0] ||
-      null;
+    validLabels.sort(
+      (a, b) =>
+        labelScore(b.label, query) -
+        labelScore(a.label, query)
+    );
+
+    const bestLabel = validLabels[0] || null;
 
     const fda = fdaRecords
       .map(extractFDA)
       .find(Boolean) || null;
 
-    const sections = merge(
-      bestLabel && bestLabel.sections,
-      fda && fda.sections
+    const sections = mergeSections(
+      bestLabel?.sections,
+      fda?.sections
     );
 
     if (!sections.childDose) {
@@ -515,37 +598,47 @@ module.exports = async (req, res) => {
       );
     }
 
-    const rxNames = rx.props
-      .map(p => p.name)
-      .filter(Boolean);
+    if (!sections.drugClass && drugClasses.length) {
+      sections.drugClass = drugClasses.join("; ");
+    }
 
-    const selectedTitle =
-      bestLabel &&
-      (bestLabel.label.title || bestLabel.label.name) || "";
+    const title = clean(
+      bestLabel?.label?.title ||
+      bestLabel?.label?.name
+    );
 
     const genericName =
-      (fda && fda.genericName) ||
-      rxNames.find(n => !/\[[^\]]+\]/.test(n)) ||
+      fda?.genericName ||
+      rx.properties.find(item =>
+        item.name && !/\[[^\]]+\]/.test(item.name)
+      )?.name ||
       "";
 
     const brandName =
-      (fda && fda.brandName) ||
-      selectedTitle ||
+      fda?.brandName || "";
+
+    const dosageForm =
+      fda?.dosageForm ||
+      extractForm(title) ||
+      "";
+
+    const route =
+      fda?.route ||
+      extractRoute(title) ||
       "";
 
     const labelUrl = bestLabel
       ? `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${bestLabel.setid}`
-      : (fda && fda.setId)
+      : fda?.setId
         ? `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${fda.setId}`
         : null;
 
-    const hasInfo = Object.values(sections).some(Boolean);
+    const hasInformation = Object.values(sections).some(Boolean);
 
-    if (!hasInfo && !rxNames.length) {
+    if (!hasInformation && !genericName && !rx.properties.length) {
       return send(res, 404, {
         requestedName: query,
-        error:
-          `No matching medicine record was found for "${query}". Try the generic name, brand name, or active ingredient.`,
+        error: `No matching medicine record was found for "${query}". Try its generic name or active ingredient.`,
         sections: {},
         candidates: []
       });
@@ -557,7 +650,7 @@ module.exports = async (req, res) => {
       sources.push({
         name: "DailyMed / U.S. National Library of Medicine",
         url: labelUrl,
-        product: selectedTitle
+        product: title
       });
     }
 
@@ -568,39 +661,44 @@ module.exports = async (req, res) => {
       });
     }
 
-    if (rxNames.length) {
+    if (drugClasses.length) {
       sources.push({
-        name: "RxNorm / U.S. National Library of Medicine",
-        url: "https://rxnav.nlm.nih.gov/"
+        name: "RxClass / U.S. National Library of Medicine",
+        url: "https://lhncbc.nlm.nih.gov/RxNav/APIs/RxClassAPIs.html"
       });
     }
 
-    const candidates = rx.props
+    sources.push({
+      name: "RxNorm / U.S. National Library of Medicine",
+      url: "https://rxnav.nlm.nih.gov/"
+    });
+
+    const candidates = rx.properties
       .slice(0, 15)
-      .map(p => ({
-        name: p.name,
-        rxcui: p.rxcui,
-        termType: p.tty
+      .map(item => ({
+        name: item.name,
+        rxcui: item.rxcui,
+        termType: item.tty,
+        combination: isCombination(item.name)
       }));
 
     return send(res, 200, {
       requestedName: query,
       genericName,
       brandName,
-      dosageForm: (fda && fda.dosageForm) || "",
-      route: (fda && fda.route) || "",
-      manufacturer: (fda && fda.manufacturer) || "",
+      dosageForm,
+      route,
+      manufacturer: fda?.manufacturer || "",
       sections,
       label: labelUrl,
       sources,
       candidates,
       note:
-        "Search is expanded through RxNorm, DailyMed and openFDA. Coverage is not worldwide or exhaustive. Labels may be country-, manufacturer-, strength- and formulation-specific. Missing clinical information is not guessed. Verify the exact local product label and current clinical guidance before use."
+        "Information is retrieved from available U.S. drug-label and RxNorm sources. Coverage is not worldwide or exhaustive. The selected label may differ by manufacturer, strength, formulation and country. Missing clinical information is not guessed. Verify the exact product and current local prescribing guidance before clinical use."
     });
-  } catch (e) {
+  } catch (error) {
     return send(res, 500, {
-      error:
-        "Medicine search is temporarily unavailable. Please try again."
+      error: "Medicine search is temporarily unavailable. Please try again."
     });
   }
 };
