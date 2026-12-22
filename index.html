@@ -1,162 +1,124 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
+<title>Pharma AI</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PharmaMind AI</title>
 <style>
-*{box-sizing:border-box;font-family:Arial,sans-serif}
-body{margin:0;background:#f3f6fa;color:#172536}
-header{background:#075b50;color:white;text-align:center;padding:25px}
-header h1{margin:0}
-nav{display:flex;gap:10px;justify-content:center;background:white;padding:15px}
-button{cursor:pointer;border:0;border-radius:8px;padding:13px;font-weight:bold}
-nav button{background:#e5efed;color:#075b50}
-nav button.active,.primary{background:#075b50;color:white}
-main{max-width:750px;margin:20px auto;padding:12px}
-.section{display:none}
-.section.active{display:block}
-.card{background:white;padding:18px;margin-bottom:14px;border-radius:12px;box-shadow:0 2px 8px #0001}
-input{width:100%;padding:14px;margin:8px 0 15px;border:1px solid #ccd5dc;border-radius:8px;font-size:16px}
-.primary{width:100%;font-size:16px}
-h2,h3{color:#075b50}
-.result{line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
-.note{font-size:13px;color:#667}
+:root{--bg:#f4f7f8;--card:#fff;--tx:#12262b;--mu:#5b6f75;--pr:#0b7a75;--bd:#d8e2e4;--wr:#fff4d6;--er:#fde4e4}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b1e;--card:#172a2e;--tx:#e6f0f1;--mu:#9bb1b6;--pr:#3cc4bb;--bd:#27434a;--wr:#3a3217;--er:#3d1f1f}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--pr);color:#fff;padding:14px 16px}header h1{margin:0;font-size:20px}header p{margin:2px 0 0;font-size:12px;opacity:.9}
+main{max-width:800px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select{width:100%;padding:12px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:16px}
+.row{display:flex;gap:8px;align-items:center}
+.btn{background:var(--pr);color:#fff;border:0;padding:12px 16px;border-radius:8px;cursor:pointer;font-size:16px;flex:none}
+.btn.sec{background:var(--bg);color:var(--tx);border:1px solid var(--bd)}
+.btn.rec{background:#d93025;color:#fff}
+.warn{background:var(--wr);border-radius:8px;padding:10px;font-size:13px;margin:10px 0}
+.err{background:var(--er);border-radius:8px;padding:10px;margin:10px 0}
+.mu{color:var(--mu);font-size:13px}.tag{display:inline-block;background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:2px 9px;margin:2px;font-size:12px}
+h2{margin:0 0 6px;font-size:19px}h3{margin:0 0 4px;font-size:15px;color:var(--pr)}
+.sec-b{border-top:1px solid var(--bd);padding-top:10px;margin-top:10px}
+details summary{cursor:pointer;color:var(--mu);font-size:13px;margin-top:4px}details div{white-space:pre-wrap;word-break:break-word;font-size:14px;margin-top:6px}
+.na{color:var(--mu);font-style:italic}.item{cursor:pointer}.item:hover{border-color:var(--pr)}
+label.chk{display:flex;gap:6px;align-items:center;font-size:14px;margin-top:10px}label.chk input{width:auto}
+a{color:var(--pr)}
 </style>
 </head>
 <body>
-
-<header>
-<h1>PharmaMind AI</h1>
-<p>Medicine Information & Dose Calculator</p>
-</header>
-
-<nav>
-<button class="active" onclick="showTab('medicine',this)">Medicine Search</button>
-<button onclick="showTab('calculator',this)">Dose Calculator</button>
-</nav>
-
+<header><h1>💊 Pharma AI</h1><p>Quick drug summary: indication • contraindications • side effects • dosage</p></header>
 <main>
-
-<section id="medicine" class="section active">
-<div class="card">
-<h2>Medicine Search</h2>
-<p>Enter generic medicine name</p>
-<input id="medicineName" placeholder="Example: Paracetamol">
-<button class="primary" onclick="searchMedicine()">Search Medicine</button>
-</div>
-<div id="medicineResult"></div>
-</section>
-
-<section id="calculator" class="section">
-<div class="card">
-<h2>Dose Calculator</h2>
-
-<label>Patient weight (kg)</label>
-<input type="number" id="weight" placeholder="Example: 20">
-
-<label>Prescribed dose (mg/kg)</label>
-<input type="number" id="dose" placeholder="Example: 10">
-
-<label>Concentration (mg/5 mL) - optional</label>
-<input type="number" id="concentration" placeholder="Example: 250">
-
-<button class="primary" onclick="calculateDose()">Calculate Dose</button>
-<div id="calcResult" class="card" style="display:none"></div>
-</div>
-<p class="note">This calculator only performs arithmetic. Always verify the prescribed dose, maximum dose and frequency with a reliable clinical reference.</p>
-</section>
-
+  <div class="card">
+    <div class="row">
+      <input id="qi" placeholder="Type or speak a drug name (e.g. paracetamol)" onkeydown="if(event.key==='Enter')doSearch()">
+      <button id="mic" class="btn sec" onclick="toggleMic()" title="Speak">🎤</button>
+      <button class="btn" onclick="doSearch()">Send</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <select id="lang"><option value="en-US">🎤 Speak in English</option><option value="ha-NG">🎤 Speak in Hausa</option></select>
+    </div>
+    <label class="chk"><input type="checkbox" id="auto" checked> 🔊 Read the answer aloud automatically</label>
+    <div id="vmsg" class="mu"></div>
+    <div class="warn">⚠️ For education only. Verify with the BNF or a pharmacist/physician before any clinical use.</div>
+  </div>
+  <div id="out"></div>
 </main>
 
 <script>
-const API = "https://ai-pharmacy-c2sq.vercel.app/api/medicine";
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FDA='https://api.fda.gov/drug/label.json';
+let cache=[],lastSpeech='';
 
-function showTab(id,button){
- document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
- document.getElementById(id).classList.add("active");
- document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
- button.classList.add("active");
+/* UK/Nigerian names -> US (FDA) names */
+const SYN={'paracetamol':'acetaminophen','salbutamol':'albuterol','adrenaline':'epinephrine','noradrenaline':'norepinephrine','frusemide':'furosemide','pethidine':'meperidine','lignocaine':'lidocaine','glyceryl trinitrate':'nitroglycerin','rifampicin':'rifampin','amoxycillin':'amoxicillin','cotrimoxazole':'sulfamethoxazole','co-trimoxazole':'sulfamethoxazole','ciclosporin':'cyclosporine','thyroxine':'levothyroxine','benzylpenicillin':'penicillin g','chlorphenamine':'chlorpheniramine','phenobarbitone':'phenobarbital','isoprenaline':'isoproterenol','cefalexin':'cephalexin','aciclovir':'acyclovir','glibenclamide':'glyburide','colecalciferol':'cholecalciferol','acetylsalicylic acid':'aspirin','amfetamine':'amphetamine','sulphadoxine':'sulfadoxine','vitamin c':'ascorbic acid'};
+const alt=t=>SYN[String(t).toLowerCase().trim()]||null;
+
+/* ---------- data ---------- */
+async function fda(search,limit){
+  const r=await fetch(`${FDA}?search=${search}&limit=${limit||25}`);
+  if(!r.ok)return [];
+  const j=await r.json();return j.results||[];
 }
-
-function safe(value){
- return String(value).replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
- })[c]);
+const q=t=>encodeURIComponent('"'+t+'"');
+const nameQ=t=>`openfda.generic_name:${q(t)}+OR+openfda.brand_name:${q(t)}+OR+openfda.substance_name:${q(t)}`;
+async function spell(t){
+  try{const r=await fetch(`https://rxnav.nlm.nih.gov/REST/spellingsuggestions.json?name=${encodeURIComponent(t)}`);
+  const j=await r.json();return (j.suggestionGroup&&j.suggestionGroup.suggestionList&&j.suggestionGroup.suggestionList.suggestion)||[];}catch(e){return[]}
 }
-
-function formatValue(value){
- if(!value || (Array.isArray(value)&&!value.length))
-  return "Not found in the connected references.";
-
- if(Array.isArray(value))
-  return value.map(x=>safe(x)).join("\n\n");
-
- return safe(value);
+async function smartSearch(t){
+  let res=await fda(nameQ(t)),note='';
+  if(!res.length&&alt(t)){res=await fda(nameQ(alt(t)));if(res.length)note=`Searched as “${alt(t)}” (US name for ${t}).`;}
+  if(!res.length){for(const s of (await spell(t)).slice(0,3)){res=await fda(nameQ(s));if(res.length){note=`Showing results for “${s}” (spelling corrected).`;break;}}}
+  if(!res.length){res=await fda(`openfda.pharm_class_epc:${q(t)}+OR+openfda.pharm_class_moa:${q(t)}`);if(res.length)note='Matched by drug class.';}
+  if(!res.length){res=await fda(`indications_and_usage:${q(t)}`);if(res.length)note='Matched by indication.';}
+  return {res,note};
 }
+const gn=d=>{const o=d.openfda||{};return (o.generic_name||o.substance_name||['Unknown'])[0];};
 
-function field(title,value){
- return `<div class="card"><h3>${title}</h3><div class="result">${formatValue(value)}</div></div>`;
+/* ---------- summary helpers (excerpt of the label, not invented text) ---------- */
+function clean(s){
+  return s.replace(/<[^>]+>/g,' ')
+    .replace(/^\s*(\d+(\.\d+)*\s*)?(INDICATIONS?(\s*(AND|&)\s*USAGE)?|CONTRAINDICATIONS?|ADVERSE REACTIONS|DOSAGE\s*(AND|&)\s*ADMINISTRATION|PURPOSE|DO NOT USE|STOP USE)\s*[:.\-]?\s*/i,'')
+    .replace(/\s+/g,' ').trim();
 }
-
-async function searchMedicine(){
- const name=document.getElementById("medicineName").value.trim();
- const output=document.getElementById("medicineResult");
-
- if(!name){alert("Enter a medicine name");return;}
-
- output.innerHTML='<div class="card">Searching medical references...</div>';
-
- try{
-  const response=await fetch(API+"?name="+encodeURIComponent(name));
-  const data=await response.json();
-
-  if(!response.ok) throw new Error(data.error || "Medicine not found");
-
-  output.innerHTML=
-   `<div class="card"><h2>${safe(data.medicine)}</h2>
-   <p class="note">Sources: ${formatValue(data.sources)}</p></div>`+
-   field("Drug Class",data.drugClass)+
-   field("Mechanism of Action",data.mechanismOfAction)+
-   field("Mechanism Classifications",data.mechanismClassifications)+
-   field("Indications",data.indications)+
-   field("Contraindications",data.contraindications)+
-   field("Adult Dosage",data.adultDose)+
-   field("Child Dosage",data.childDose)+
-   field("Side Effects",data.sideEffects)+
-   `<p class="note">Clinical information must be checked against current official references and local prescribing guidelines. Missing information is not a recommendation to assume a dose.</p>`;
-
- }catch(error){
-  output.innerHTML=`<div class="card">Search failed: ${safe(error.message)}. Please try again.</div>`;
- }
+function brief(s,max){
+  const t=clean(s);
+  const sents=t.match(/[^.!?]+[.!?]+(\s|$)/g)||[t];
+  let out='';
+  for(const x of sents){if((out+x).length>max&&out)break;out+=x;}
+  return (out||t.slice(0,max)).trim();
 }
+const SECT=[
+ ['Indication',['indications_and_usage','purpose'],380],
+ ['Contraindications',['contraindications','do_not_use'],380],
+ ['Side effects',['adverse_reactions','stop_use'],380],
+ ['Dosage',['dosage_and_administration'],450]
+];
+function pick(grp,keys){for(const g of grp){for(const k of keys){if(g[k]&&g[k].length)return g[k].join(' ');}}return null;}
 
-function calculateDose(){
- const weight=Number(document.getElementById("weight").value);
- const dose=Number(document.getElementById("dose").value);
- const concentration=Number(document.getElementById("concentration").value);
- const output=document.getElementById("calcResult");
-
- if(weight<=0||dose<=0||!Number.isFinite(weight)||!Number.isFinite(dose)){
-  alert("Enter valid weight and prescribed dose.");
-  return;
- }
-
- const mg=weight*dose;
- let result=`Calculated amount: ${mg.toFixed(2)} mg per dose`;
-
- if(concentration>0 && Number.isFinite(concentration)){
-  const ml=(mg/concentration)*5;
-  result+=`\nLiquid volume: ${ml.toFixed(2)} mL per dose`;
- }else if(concentration<0){
-  alert("Concentration cannot be negative.");
-  return;
- }
-
- output.textContent=result;
- output.style.display="block";
+/* ---------- search ---------- */
+async function doSearch(){
+  const t=$('#qi').value.trim();if(!t)return;
+  stopSpeak();
+  $('#out').innerHTML='<div class="card">Searching…</div>';
+  try{
+    const {res,note}=await smartSearch(t);
+    if(!res.length){
+      const e=encodeURIComponent(t);
+      $('#out').innerHTML=`<div class="err">No label found for “${esc(t)}”. Check: <a target="_blank" rel="noopener" href="https://bnf.nice.org.uk/search/?q=${e}">BNF</a> • <a target="_blank" rel="noopener" href="https://medlineplus.gov/search/?query=${e}">MedlinePlus</a></div>`;
+      return;
+    }
+    cache=res;
+    const uniq=[...new Map(res.map((d,i)=>[gn(d).toLowerCase(),i])).values()];
+    if(uniq.length===1){show(uniq[0],note);return;}
+    $('#out').innerHTML=(note?`<p class="mu">${esc(note)}</p>`:'')+uniq.map(i=>`<div class="card item" onclick="show(${i})"><b>${esc(gn(cache[i]))}</b><br>${((cache[i].openfda&&cache[i].openfda.pharm_class_epc)||[]).slice(0,2).map(c=>`<span class="tag">${esc(c)}</span>`).join('')}</div>`).join('');
+  }catch(e){$('#out').innerHTML='<div class="err">Network error. Check your internet and try again.</div>';}
 }
-</script>
-</body>
-</html>
+function show(i,note){
+  const d=cache[i],name=gn(d);
+  const grp=cache.filter(x=>gn(x).toLowerCase()===name.toLowerCase());
+  const brands=[...new Set(grp.flatMap(g=>(g.openfda&&g.openfda.brand_n
