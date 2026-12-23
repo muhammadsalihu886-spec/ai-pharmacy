@@ -3,104 +3,447 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b6e69">
 <title>Pharma AI</title>
 <style>
-:root{--bg:#f3f7f6;--card:#fff;--ink:#13282b;--accent:#0b6e69;--line:#c9d9d7;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1b1d;--card:#172628;--ink:#e6f1ef;--accent:#4cc2b8;--line:#2d4447}}
+:root{
+  --bg:#f3f7f6;--card:#fff;--ink:#13282b;
+  --accent:#0b6e69;--line:#c9d9d7;--muted:#607574;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1b1d;--card:#172628;--ink:#e6f1ef;
+    --accent:#4cc2b8;--line:#2d4447;--muted:#a4b9b6;
+  }
+}
+*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
-main{max-width:720px;margin:auto;padding:16px}
+main{max-width:760px;margin:auto;padding:16px}
 h1{color:var(--accent);margin:8px 0}
-input,select,button{font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
-button{background:var(--accent);color:var(--bg);border:0;cursor:pointer}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row input{flex:1;min-width:140px}
-details{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;margin:8px 0}
+h2{font-size:1.2rem}
+h3{font-size:1rem}
+input,select,button,textarea{
+  font:inherit;padding:11px;border:1px solid var(--line);
+  border-radius:8px;background:var(--card);color:var(--ink);
+}
+button{background:var(--accent);color:white;border:0;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+textarea{width:100%;resize:vertical;min-height:70px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.row input{flex:1;min-width:140px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+.tabs button{flex:1;min-width:120px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+.muted,small{color:var(--muted)}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0}
 summary{font-weight:600;cursor:pointer}
 details div{white-space:pre-wrap;overflow-wrap:anywhere}
-dt{font-weight:600;color:var(--accent)}dd{margin:0 0 8px}a{color:var(--accent)}
+dt{font-weight:600;color:var(--accent)}
+dd{margin:0 0 8px;white-space:pre-wrap}
+a{color:var(--accent)}
+.chat-log{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.message{padding:12px;border-radius:12px;max-width:95%;white-space:pre-wrap;overflow-wrap:anywhere}
+.user-message{background:var(--accent);color:white;align-self:flex-end}
+.ai-message{background:var(--bg);border:1px solid var(--line);align-self:flex-start;width:100%}
+.chat-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.chat-tools button{font-size:.9rem}
+.file-label{display:inline-block;padding:9px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+#fileInput{display:none}
+#fileList{font-size:.9rem;color:var(--muted);margin:6px 0}
+#chatStatus{min-height:24px;color:var(--muted)}
+#sendChat{min-width:100px}
+.hidden{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<h1>Pharma AI</h1>
-<form id="f" class="row">
-  <input id="q" placeholder="e.g. metformin, amoxicillin + clavulanate">
-  <button>Search</button>
-</form>
-<div class="row">
-  <input id="lang" type="hidden" value="en-US">
-  <button id="mic" type="button">Speak</button>
-  <button id="say" type="button">Read</button>
-  <button id="stop" type="button">Stop</button>
-</div>
-<p id="status" role="status"></p>
-<div id="out"></div>
+<h1>⚕ Pharma AI</h1>
+<p class="muted">Medicine information · AI study assistant · Dose calculator</p>
 
-<details>
-  <summary>Dosage calculator</summary>
-  <form id="calc">
-    <div class="row"><input id="wt" type="number" step="any" placeholder="Weight (kg)" required><input id="mgkg" type="number" step="any" placeholder="Verified mg/kg per dose" required></div>
-    <div class="row"><input id="cmg" type="number" step="any" placeholder="Concentration: mg" required><input id="cml" type="number" step="any" placeholder="in mL" required></div>
-    <div class="row"><input id="max" type="number" step="any" placeholder="Max mg per dose (if any)"><button>Calculate</button></div>
-  </form>
-  <p id="res"></p>
-</details>
-<p><small>For education and reference only. Data comes from the US FDA. Before giving any medicine, confirm with BNF/EMDEX and a pharmacist or doctor.</small></p>
+<div class="tabs">
+  <button type="button" id="medicineTab">Medicine information</button>
+  <button type="button" id="chatTab">AI study assistant</button>
+</div>
+
+<section id="medicinePanel">
+  <div class="panel">
+    <h2>Medicine search</h2>
+    <form id="f" class="row">
+      <input id="q" placeholder="e.g. metformin, amoxicillin" required>
+      <button id="searchButton">Search</button>
+    </form>
+    <div class="row">
+      <input id="lang" type="hidden" value="en-US">
+      <button id="mic" type="button">Speak</button>
+      <button id="say" type="button">Read</button>
+      <button id="stop" type="button">Stop</button>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="out"></div>
+  </div>
+
+  <details>
+    <summary>Dosage calculator</summary>
+    <form id="calc">
+      <div class="row">
+        <input id="wt" type="number" step="any" min="0" placeholder="Weight (kg)" required>
+        <input id="mgkg" type="number" step="any" min="0" placeholder="Verified mg/kg per dose" required>
+      </div>
+      <div class="row">
+        <input id="cmg" type="number" step="any" min="0" placeholder="Concentration: mg" required>
+        <input id="cml" type="number" step="any" min="0" placeholder="in mL" required>
+      </div>
+      <div class="row">
+        <input id="max" type="number" step="any" min="0" placeholder="Maximum mg per dose (optional)">
+        <button>Calculate</button>
+      </div>
+    </form>
+    <p id="res"></p>
+    <small>Enter a dose verified from an appropriate clinical reference. This calculator does not select or recommend a dose.</small>
+  </details>
+</section>
+
+<section id="chatPanel" class="hidden">
+  <div class="panel">
+    <h2>AI study assistant</h2>
+    <p class="muted">Ask about medicines, diseases, pharmacology, calculations or your study materials.</p>
+
+    <div id="chatLog" class="chat-log" aria-live="polite"></div>
+
+    <div class="row">
+      <label class="file-label" for="fileInput">📎 Attach PDF or image</label>
+      <input id="fileInput" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple>
+    </div>
+    <div id="fileList">No files attached. Maximum 3 files; total size 2.5 MB.</div>
+
+    <textarea id="chatInput" placeholder="Type your pharmacy question..."></textarea>
+    <div class="row">
+      <button type="button" id="sendChat">Send</button>
+      <button type="button" id="clearChat">Clear chat</button>
+    </div>
+    <p id="chatStatus" role="status"></p>
+    <small>Educational use only. Verify clinical decisions and doses with trusted references and a qualified professional.</small>
+  </div>
+</section>
+
+<p><small>Medicine label information is for education and reference. Confirm prescribing and dispensing decisions with current local references such as BNF/EMDEX and a qualified pharmacist or doctor.</small></p>
 </main>
+
 <script>
 const $ = id => document.getElementById(id);
-const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
-let summary = '', seq = 0;
+const el = (tag, text) => {
+  const e = document.createElement(tag);
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+};
 
+let summary = "";
+let seq = 0;
+let chatHistory = [];
+let selectedFiles = [];
+let sending = false;
+
+function showTab(tab) {
+  const medicine = tab === "medicine";
+  $("medicinePanel").classList.toggle("hidden", !medicine);
+  $("chatPanel").classList.toggle("hidden", medicine);
+  $("medicineTab").disabled = medicine;
+  $("chatTab").disabled = !medicine;
+}
+$("medicineTab").onclick = () => showTab("medicine");
+$("chatTab").onclick = () => showTab("chat");
+showTab("medicine");
+
+/* MEDICINE SEARCH */
 async function search(name) {
+  name = String(name || "").trim();
+  if (!name) {
+    $("status").textContent = "Enter a medicine name.";
+    return;
+  }
+
   const id = ++seq;
-  $('out').replaceChildren(); summary = '';
-  $('status').textContent = 'Searching…';
+  $("out").replaceChildren();
+  summary = "";
+  $("status").textContent = "Searching...";
+  $("searchButton").disabled = true;
+
   try {
-    const r = await fetch('/api/medicine?name=' + encodeURIComponent(name));
+    const r = await fetch("/api/medicine?name=" + encodeURIComponent(name));
     const d = await r.json();
-    if (id !== seq) return; // tsohon bincike, a yi watsi da shi
+
+    if (id !== seq) return;
+
     if (!r.ok) {
-      $('status').textContent = d.error;
-      (d.suggestions || []).forEach(s => { const b = el('button', s); b.onclick = () => { $('q').value = s; search(s); }; $('out').append(b, ' '); });
+      $("status").textContent = d.error || "Medicine not found.";
+      (d.suggestions || []).forEach(s => {
+        const b = el("button", s);
+        b.type = "button";
+        b.onclick = () => {
+          $("q").value = s;
+          search(s);
+        };
+        $("out").append(b, " ");
+      });
       return;
     }
-    $('status').textContent = '';
-    const dl = el('dl');
-    for (const [k, v] of Object.entries(d.facts)) dl.append(el('dt', k), el('dd', v || 'Not in source'));
-    $('out').append(el('h2', d.title), dl);
-    for (const [k, v] of Object.entries(d.sections)) {
-      const box = el('details');
-      const missing = k.endsWith('dose') ? 'The label does not list this separately. See "Full dosage section".' : 'Not in this label.';
-      box.append(el('summary', k), el('div', v || missing));
-      box.open = k.endsWith('dose') && !!v;
-      $('out').append(box);
-    }
-    d.sources.forEach(s => { const a = el('a', s.name); a.href = s.url; a.target = '_blank'; a.rel = 'noopener'; $('out').append(a, el('br')); });
-    $('out').append(el('small', 'Label date: ' + (d.updated || '?')));
-    summary = `${d.title}. Drug class: ${d.facts['Drug class'] || 'not available'}. Strength: ${d.facts['Strength'] || 'not available'}. ${d.sections['Indications'].slice(0, 500)}`;
-  } catch { $('status').textContent = 'Network or server error.'; }
-}
-$('f').onsubmit = e => { e.preventDefault(); search($('q').value); };
 
+    $("status").textContent = "";
+    const dl = el("dl");
+
+    for (const [k, v] of Object.entries(d.facts || {})) {
+      dl.append(el("dt", k), el("dd", v || "Not in source"));
+    }
+
+    $("out").append(el("h2", d.title || name), dl);
+
+    for (const [k, v] of Object.entries(d.sections || {})) {
+      const box = el("details");
+      const missing = k.toLowerCase().includes("dose")
+        ? 'The label does not list this separately. See the full dosage section.'
+        : "Not in this label.";
+
+      box.append(el("summary", k), el("div", v || missing));
+      box.open = k.toLowerCase().includes("dose") && !!v;
+      $("out").append(box);
+    }
+
+    (d.sources || []).forEach(s => {
+      if (!s.url) return;
+      const a = el("a", s.name || "Source");
+      a.href = s.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      $("out").append(a, el("br"));
+    });
+
+    $("out").append(el("small", "Label date: " + (d.updated || "Not stated")));
+
+    const indications = d.sections?.Indications || "";
+    summary =
+      `${d.title || name}. ` +
+      `Drug class: ${d.facts?.["Drug class"] || "not available"}. ` +
+      `Strength: ${d.facts?.["Strength"] || "not available"}. ` +
+      indications.slice(0, 500);
+
+  } catch (error) {
+    if (id === seq) $("status").textContent = "Network or server error.";
+  } finally {
+    $("searchButton").disabled = false;
+  }
+}
+
+$("f").onsubmit = e => {
+  e.preventDefault();
+  search($("q").value);
+};
+
+/* VOICE SEARCH AND READ ALOUD */
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-$('mic').onclick = () => {
-  if (!Rec) return $('status').textContent = 'Your browser does not support voice search. Try Chrome.';
-  const r = new Rec(); r.lang = $('lang').value;
-  r.onresult = e => { $('q').value = e.results[0][0].transcript.replace(/[.?!]$/, ''); $('status').textContent = 'Check the name, then tap Search.'; };
-  r.onerror = () => $('status').textContent = 'Could not hear you.';
+
+$("mic").onclick = () => {
+  if (!Rec) {
+    $("status").textContent = "Voice search is not supported. Try Chrome.";
+    return;
+  }
+
+  const r = new Rec();
+  r.lang = $("lang").value;
+  r.onresult = e => {
+    $("q").value = e.results[0][0].transcript.replace(/[.?!]$/, "");
+    $("status").textContent = "Check the name, then tap Search.";
+  };
+  r.onerror = () => $("status").textContent = "Could not hear you.";
   r.start();
 };
-// Bayanan label da Turanci suke, don haka ana karanta su da Turanci
-$('say').onclick = () => { if (!summary) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(summary); u.lang = 'en-US'; speechSynthesis.speak(u); };
-$('stop').onclick = () => speechSynthesis.cancel();
 
-$('calc').onsubmit = e => {
+$("say").onclick = () => {
+  if (!summary) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(summary);
+  u.lang = "en-US";
+  speechSynthesis.speak(u);
+};
+$("stop").onclick = () => speechSynthesis.cancel();
+
+/* DOSAGE CALCULATOR */
+$("calc").onsubmit = e => {
   e.preventDefault();
-  const [wt, mgkg, cmg, cml, max] = ['wt', 'mgkg', 'cmg', 'cml', 'max'].map(i => Number($(i).value));
-  if (![wt, mgkg, cmg, cml].every(n => n > 0)) return $('res').textContent = 'All numbers must be greater than zero.';
-  let mg = wt * mgkg, note = '';
-  if (max > 0 && mg > max) { note = ` (capped from ${+mg.toFixed(2)} mg to max)`; mg = max; }
-  $('res').textContent = `Dose: ${+mg.toFixed(2)} mg${note} = ${+(mg / cmg * cml).toFixed(2)} mL per dose.`;
+
+  const wt = Number($("wt").value);
+  const mgkg = Number($("mgkg").value);
+  const cmg = Number($("cmg").value);
+  const cml = Number($("cml").value);
+  const maxValue = $("max").value.trim();
+  const max = maxValue === "" ? null : Number(maxValue);
+
+  if (![wt, mgkg, cmg, cml].every(n => Number.isFinite(n) && n > 0)) {
+    $("res").textContent = "All required numbers must be greater than zero.";
+    return;
+  }
+
+  if (max !== null && (!Number.isFinite(max) || max <= 0)) {
+    $("res").textContent = "Maximum dose must be greater than zero.";
+    return;
+  }
+
+  let mg = wt * mgkg;
+  let note = "";
+
+  if (max !== null && mg > max) {
+    note = ` (limited to the entered maximum of ${max} mg)`;
+    mg = max;
+  }
+
+  const ml = mg / cmg * cml;
+  $("res").textContent =
+    `Calculated dose: ${mg.toFixed(2)} mg${note} = ${ml.toFixed(2)} mL per dose.`;
+};
+
+/* AI CHAT */
+function addMessage(role, text) {
+  const bubble = el("div");
+  bubble.className = "message " +
+    (role === "user" ? "user-message" : "ai-message");
+  bubble.textContent = text;
+  $("chatLog").append(bubble);
+  $("chatLog").scrollTop = $("chatLog").scrollHeight;
+}
+
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+$("fileInput").onchange = () => {
+  const files = Array.from($("fileInput").files || []);
+  const allowed = [
+    "application/pdf",
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+  ];
+
+  if (files.length > 3) {
+    $("chatStatus").textContent = "Maximum 3 files at once.";
+    $("fileInput").value = "";
+    selectedFiles = [];
+    $("fileList").textContent = "No files attached.";
+    return;
+  }
+
+  const total = files.reduce((sum, f) => sum + f.size, 0);
+
+  if (files.some(f => !allowed.includes(f.type))) {
+    $("chatStatus").textContent = "Only PDF, JPG, PNG and WEBP files are supported.";
+    $("fileInput").value = "";
+    selectedFiles = [];
+    $("fileList").textContent = "No files attached.";
+    return;
+  }
+
+  if (total > 2.5 * 1024 * 1024) {
+    $("chatStatus").textContent = "Total file size must be under 2.5 MB.";
+    $("fileInput").value = "";
+    selectedFiles = [];
+    $("fileList").textContent = "No files attached.";
+    return;
+  }
+
+  selectedFiles = files;
+  $("fileList").textContent = files.length
+    ? files.map(f => `${f.name} (${(f.size / 1024).toFixed(0)} KB)`).join(" · ")
+    : "No files attached.";
+
+  $("chatStatus").textContent = "";
+};
+
+async function sendChat() {
+  if (sending) return;
+
+  const message = $("chatInput").value.trim();
+  if (!message && selectedFiles.length === 0) {
+    $("chatStatus").textContent = "Type a question or attach a file.";
+    return;
+  }
+
+  sending = true;
+  $("sendChat").disabled = true;
+  $("chatStatus").textContent = "Pharma AI is thinking...";
+
+  try {
+    const files = [];
+
+    for (const file of selectedFiles) {
+      const data = await fileToDataURL(file);
+      files.push({
+        name: file.name,
+        mimeType: file.type,
+        data
+      });
+    }
+
+    const displayText = message +
+      (selectedFiles.length
+        ? "\nAttached: " + selectedFiles.map(f => f.name).join(", ")
+        : "");
+
+    addMessage("user", displayText);
+
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message,
+        history: chatHistory,
+        files
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI request failed.");
+    }
+
+    addMessage("model", data.answer);
+    chatHistory.push(
+      { role: "user", text: message || "Please explain the attached file." },
+      { role: "model", text: data.answer }
+    );
+
+    chatHistory = chatHistory.slice(-16);
+    $("chatInput").value = "";
+    $("fileInput").value = "";
+    selectedFiles = [];
+    $("fileList").textContent = "No files attached.";
+    $("chatStatus").textContent = "Answered by Pharma AI.";
+
+  } catch (error) {
+    $("chatStatus").textContent = error.message || "Could not connect to AI.";
+  } finally {
+    sending = false;
+    $("sendChat").disabled = false;
+  }
+}
+
+$("sendChat").onclick = sendChat;
+
+$("chatInput").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+});
+
+$("clearChat").onclick = () => {
+  chatHistory = [];
+  $("chatLog").replaceChildren();
+  $("chatStatus").textContent = "Chat cleared.";
 };
 </script>
 </body>
