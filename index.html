@@ -446,5 +446,29 @@ $("clearChat").onclick = () => {
   $("chatStatus").textContent = "Chat cleared.";
 };
 </script>
+<script>
+(() => {
+  let lastFiles = [];
+  const realFetch = window.fetch.bind(window);
+
+  window.fetch = async (url, options) => {
+    if (url !== "/api/chat") return realFetch(url, options);
+
+    const body = JSON.parse(options.body);
+    const newFiles = body.files || [];
+    if (!newFiles.length && lastFiles.length) {
+      body.files = lastFiles;
+      body.reused = true;
+    }
+
+    const response = await realFetch(url, { ...options, body: JSON.stringify(body) });
+    if (response.ok && newFiles.length) lastFiles = newFiles;
+    return response;
+  };
+
+  document.getElementById("clearChat")
+    .addEventListener("click", () => { lastFiles = []; });
+})();
+</script>
 </body>
 </html>
