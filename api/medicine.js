@@ -137,3 +137,39 @@ module.exports = async function handler(req, res) {
     res.status(502).json({ error: 'Could not get data from the source. Please try again.', detail: e.message });
   }
 };
+// === Cire maimaitawa ===
+const originalHandler = module.exports;
+
+function dropSummary(text, n) {
+  const start = text.search(new RegExp(`\\b${n}\\.1\\s+[A-Z]`));
+  if (start < 1) return text;
+  const hasSummary = new RegExp(`\\(\\s*${n}\\.\\d`).test(text.slice(0, start));
+  return hasSummary ? text.slice(start) : text;
+}
+
+function clean(s) {
+  let full = dropSummary(s['Full dosage section'] || '', 2);
+  const shown = [s['Adult dose'], s['Pediatric dose']].join('\n\n').split('\n\n').filter(Boolean);
+  if (shown.length && full) {
+    for (const part of shown) full = full.replace(part, '');
+    full = full.trim();
+    if (full) s['Full dosage section'] = '(Adult/paediatric dosing: see the dose boxes.)\n\n' + full;
+    else delete s['Full dosage section'];
+  }
+  if (s['Warnings and precautions'])
+    s['Warnings and precautions'] = dropSummary(s['Warnings and precautions'], 5);
+
+  const box = s['Boxed warning'] || '';
+  const see = box.search(/see full prescribing information for complete boxed warning/i);
+  const cut = see > 0 ? box.lastIndexOf('WARNING:', see) : -1;
+  if (cut > 0) s['Boxed warning'] = box.slice(0, cut).trim();
+}
+
+module.exports = async (req, res) => {
+  const send = res.json.bind(res);
+  res.json = body => {
+    if (body && body.sections) clean(body.sections);
+    return send(body);
+  };
+  return originalHandler(req, res);
+};
